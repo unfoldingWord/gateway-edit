@@ -50,6 +50,7 @@ function getBookData(alignerStatus) {
 }
 
 const wordSuggesterConfig= {
+  engine: 'lookup', // suggestion engine: 'lookup' (count table built from alignment history, no worker training) or 'wordmap' (default)
   doAutoUpdateTranslationMemory: false, // set true to enable auto updating of translation memory (uses previous training data)
   doAutoLoadCachedTraining: true, // set true to enable auto loading of cached training data (uses previous training data)
   doAutoTraining: false, // set true to enable auto training of alignment suggestions
