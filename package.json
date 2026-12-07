@@ -1,6 +1,6 @@
 {
   "name": "gateway-edit",
-  "version": "2.4.13",
+  "version": "2.4.14",
   "private": true,
   "engines": {
     "node": ">=18.18.0"
@@ -60,7 +60,7 @@
     "bible-reference-rcl": "1.4.1",
     "core-js": "^3.8.3",
     "deep-equal": "^2.0.5",
-    "enhanced-word-aligner-rcl": "/Users/blm0/Development/RCL/enhanced-word-aligner-rcl/enhanced-word-aligner-rcl-v2.0.0-beta.1.tgz",
+    "enhanced-word-aligner-rcl": "2.0.0-beta.2",
     "gitea-react-toolkit": "2.4.2",
     "localforage": "^1.9.0",
     "lodash.clonedeep": "^4.5.0",
@@ -78,7 +78,7 @@
     "resource-workspace-rcl": "2.1.4",
     "scripture-resources-rcl": "6.6.2",
     "scripture-tsv": "1.2.0",
-    "single-scripture-rcl": "/Users/blm0/Development/RCL/single-scripture-rcl/single-scripture-rcl-v3.5.7-beta.2.tgz",
+    "single-scripture-rcl": "3.5.7",
     "tailwindcss": "^2.0.4",
     "tc-ui-toolkit": "5.3.3",
     "translation-helps-rcl": "3.6.10",
