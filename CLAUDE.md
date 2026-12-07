@@ -51,7 +51,7 @@ yarn test:headless       # starts dev server and runs Cypress headless
 
 ### Word alignment
 - `WordAlignerDialog.jsx` and `WordAlignerArea.jsx` use `enhanced-word-aligner-rcl` (`useAlignmentSuggestions`, `TrainingState`).
-- Alignment-model training runs in a Web Worker. `src/workers/AlignmentTrainerNextJS.worker.js` is bundled by `worker-loader` (configured in `next.config.js` for files matching `*.worker.js`, client-side only), and `src/workers/startAlignmentTrainer.js` creates it. The worker calls `AlignmentTrainerUtils.processTrainingData` from `enhanced-word-aligner-rcl`.
+- Alignment suggestions come from `enhanced-word-aligner-rcl` 2.x: count tables learned from existing alignments, built on the main thread and saved in IndexedDB. No web worker is used.
 
 ### External RCL dependencies
 Most behavior is in these sibling unfoldingWord packages, so bugs often belong there rather than here: `translation-helps-rcl`, `single-scripture-rcl`, `scripture-resources-rcl`, `resource-workspace-rcl`, `gitea-react-toolkit`, `enhanced-word-aligner-rcl`, `word-aligner-rcl`, `bible-reference-rcl`, `tc-ui-toolkit`.

@@ -60,7 +60,7 @@
     "bible-reference-rcl": "1.4.1",
     "core-js": "^3.8.3",
     "deep-equal": "^2.0.5",
-    "enhanced-word-aligner-rcl": "/Users/blm0/Development/RCL/enhanced-word-aligner-rcl/enhanced-word-aligner-rcl-v1.4.9-beta.5.tgz",
+    "enhanced-word-aligner-rcl": "/Users/blm0/Development/RCL/enhanced-word-aligner-rcl/enhanced-word-aligner-rcl-v2.0.0-beta.1.tgz",
     "gitea-react-toolkit": "2.4.2",
     "localforage": "^1.9.0",
     "lodash.clonedeep": "^4.5.0",
@@ -78,7 +78,7 @@
     "resource-workspace-rcl": "2.1.4",
     "scripture-resources-rcl": "6.6.2",
     "scripture-tsv": "1.2.0",
-    "single-scripture-rcl": "3.5.6",
+    "single-scripture-rcl": "/Users/blm0/Development/RCL/single-scripture-rcl/single-scripture-rcl-v3.5.7-beta.2.tgz",
     "tailwindcss": "^2.0.4",
     "tc-ui-toolkit": "5.3.3",
     "translation-helps-rcl": "3.6.10",
@@ -129,8 +129,7 @@
     "start-server-and-test": "^1.14.0",
     "typescript": "^5.0.4",
     "vite": "^6.2.1",
-    "webpack-bundle-analyzer": "^4.10.2",
-    "worker-loader": "^3.0.8"
+    "webpack-bundle-analyzer": "^4.10.2"
   },
   "nyc": {
     "report-dir": "cypress-coverage"
