@@ -26,7 +26,6 @@
  */
 
 import React, {
-  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -42,7 +41,6 @@ import usfm from 'usfm-js';
 import isEqual from 'deep-equal'
 import {AlignmentTrainerUtils, useAlignmentSuggestions, TrainingState} from 'enhanced-word-aligner-rcl'
 import { StoreContext } from '@context/StoreContext'
-import { createAlignmentTrainingWorker } from '../workers/startAlignmentTrainer'
 import WordAlignerArea from './WordAlignerArea';
 
 function getBookData(alignerStatus) {
@@ -50,13 +48,8 @@ function getBookData(alignerStatus) {
 }
 
 const wordSuggesterConfig= {
-  doAutoUpdateTranslationMemory: false, // set true to enable auto updating of translation memory (uses previous training data)
-  doAutoLoadCachedTraining: true, // set true to enable auto loading of cached training data (uses previous training data)
-  doAutoTraining: false, // set true to enable auto training of alignment suggestions
-  trainOnlyOnCurrentBook: false, // if true, then training is sped up for small books by just training on alignment memory data for current book
-  minTrainingVerseRatio: 1.2, // if trainOnlyOnCurrentBook, then this is protection for the case that the book is not completely aligned.  If a ratio such as 1.0 is set, then training will use the minimum number of verses for training.  This minimum is calculated by multiplying the number of verses in the book by this ratio
-  keepAllAlignmentMemory: true, // EXPERIMENTAL FEATURE - if true, then alignment data not used for training will be added back into wordMap after training.  This should improve alignment vocabulary, but may negatively impact accuracy in the case of fully aligned books.
-  keepAllAlignmentMinThreshold: 90, // EXPERIMENTAL FEATURE - if threshold percentage is set (such as value 60), then alignment data not used for training will be added back into wordMap after training, but only if the percentage of book alignment is less than this threshold.  This should improve alignment vocabulary for books not completely aligned
+  doAutoLoadCachedTraining: true, // load the saved alignment counts and translation memory when the aligner opens
+  doAutoTraining: false, // when the current book changes, refresh suggestions (with the count tables this does the same as doAutoLoadCachedTraining)
 }
 
 // popup dialog for user to align verse
@@ -218,35 +211,17 @@ function WordAlignerDialog({
     return title_;
   }
 
-  /**
-   * A callback function that handles actions to be performed upon the completion of training.
-   *
-   * The function logs the completed training's related information to the console.
-   *
-   * This function is memoized using `useCallback` to ensure its identity remains stable
-   * and does not change across re-renders unless dependencies change.
-   *
-   * @constant
-   * @function
-   * @param {any} info - Information related to the completed training.
-   */
-  const handleTrainingCompleted = useCallback((info) => {
-    console.log('handleTrainingCompleted', info);
-  }, []);
-
   const {
     actions: {
       handleTrainingStateChange
     },
   } = TrainingState.useTrainingStateContext()
 
-  // this hook manages the word aligner suggestions including training of the Model
+  // this hook manages the word aligner suggestions (count tables learned from existing alignments)
   const alignmentSuggestionsManage = useAlignmentSuggestions({ // see TUseAlignmentSuggestionsProps
     config: wordSuggesterConfig,
     contextId,
-    createAlignmentTrainingWorker,
     handleTrainingStateChange,
-    handleTrainingCompleted,
     shown: showDialog,
     sourceLanguageId: sourceLanguageId,
     sourceUsfm: originalBibleBookUsfm,
@@ -256,10 +231,8 @@ function WordAlignerDialog({
   });
 
   const {
-    state: { lowMemoryWarning },
     actions: {
       getSuggester,
-      getTrainingContextId,
       isTraining,
       loadTranslationMemory,
       startTraining,
@@ -396,7 +369,6 @@ function WordAlignerDialog({
     [
       contextId,
       errorMessage,
-      lowMemoryWarning,
       showDialog,
       sourceLanguageId,
       targetLanguage,
