@@ -5620,9 +5620,10 @@ enhanced-resolve@^4.0.0:
     memory-fs "^0.5.0"
     tapable "^1.0.0"
 
-"enhanced-word-aligner-rcl@file:../enhanced-word-aligner-rcl/enhanced-word-aligner-rcl-v2.0.1-beta.1.tgz":
-  version "2.0.1-beta.1"
-  resolved "file:../enhanced-word-aligner-rcl/enhanced-word-aligner-rcl-v2.0.1-beta.1.tgz#c32fcba25ea204888c6591e82ca7fbcadae38caa"
+enhanced-word-aligner-rcl@2.0.1:
+  version "2.0.1"
+  resolved "https://registry.yarnpkg.com/enhanced-word-aligner-rcl/-/enhanced-word-aligner-rcl-2.0.1.tgz#6f5b424a323522fa76dad3802eb8ce5229b8f9a2"
+  integrity sha512-1FEzz5xKWscK0wNNjTD7qzZYzUhk/Sg+o66vJSrIQkodsvfMcvpCcc7OmU1ylBQyUgWhYU1W/cbetA8NxeCjIQ==
   dependencies:
     "@mui/icons-material" "6.5.0"
     "@mui/material" "6.5.0"
