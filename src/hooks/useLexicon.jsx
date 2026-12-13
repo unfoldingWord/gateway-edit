@@ -18,6 +18,32 @@ import {
   saveToGlossesStore,
 } from '@utils/lexiconHelpers'
 
+/**
+ * Finds, downloads and caches the original-language lexicons (Greek for NT books, Hebrew for OT books)
+ *    and provides glosses for Strong's numbers.
+ *    - lexicon repos for both testaments are searched for when languageId or server changes
+ *    - the lexicon repo zip is stored in IndexedDB by gitea-react-toolkit
+ *    - extracted glosses are cached in IndexedDB (gloss-store), keyed by server/owner/repo/ref
+ * @param {object} props
+ * @param {string} props.bookId - current book id (e.g. 'tit'), used to select the NT or OT lexicon
+ * @param {string} props.languageId - language of the lexicon to look for (falls back to en)
+ * @param {string} props.server - DCS server URL
+ * @return {{
+ *   state: {
+ *     repository: object|null,
+ *     greekLexConfig: object|null,
+ *     hebrewLexConfig: object|null,
+ *     origlangLexConfig: object|null,
+ *   },
+ *   actions: {
+ *     fetchGlossesForStrongsNumbers: function(string[]): Promise<void>,
+ *     fetchGlossesForVerse: function(object[], string): Promise<void>,
+ *     getLexiconData: function(string, string|number): object,
+ *     setGreekLexConfig: function(object|null): void,
+ *     setHebrewLexConfig: function(object|null): void,
+ *   },
+ * }}
+ */
 export default function useLexicon({
   bookId,
   languageId,
@@ -48,11 +74,20 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     onRepository,
   })
 
+  /**
+   * get the lexicon config for the testament of the current book
+   * @return {object|null} greekLexConfig for NT books, hebrewLexConfig for OT books
+   */
   function getOriginalLanguageConfig() {
     const origlangLexConfig = isNT_ ? greekLexConfig : hebrewLexConfig
     return origlangLexConfig
   }
 
+  /**
+   * save the lexicon error for a testament
+   * @param {string|null} error - error message, or null to clear the error
+   * @param {boolean} [isNT=isNT_] - true for the Greek lexicon, false for the Hebrew lexicon
+   */
   function setOrigLangError(error, isNT = isNT_) {
     if (isNT) {
       setGreekError(error)
@@ -61,6 +96,10 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     }
   }
 
+  /**
+   * get the lexicon error for the testament of the current book
+   * @return {string|null}
+   */
   function getOrigLangError() {
     if (isNT_) {
       return greekError
@@ -78,8 +117,9 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
   }, [isNT_])
 
   /**
-   * callback function for when useRepository has loaded repo
-   * @param repo
+   * callback for when useRepository has loaded the lexicon repo. Saves the repo only when it has a branch
+   *    and its URL differs from the current repo, which triggers loading the lexicon data.
+   * @param {object} repo - repo data from useRepository
    */
   function onRepository(repo) {
     if ( repo?.branch && (repo?.html_url !== repository?.html_url)) {
@@ -89,9 +129,9 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
   }
 
   /**
-   * convert status/error message to gloss format
-   * @param message
-   * @return {{brief, long}}
+   * convert status/error message to gloss format so it can be shown in place of a gloss
+   * @param {string} message
+   * @return {{brief: string, long: string}}
    */
   function messageToGloss(message) {
     return {
@@ -100,6 +140,13 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     }
   }
 
+  /**
+   * get a message explaining why a gloss is not available: the lexicon error if there is one, otherwise the
+   *    loading stage that has not finished yet
+   * @param {string} defaultMessage - message to use if lexicon is loaded and there is no error
+   * @param {string|number} entryId - strongs number that was looked up (currently unused)
+   * @return {string}
+   */
   function getReasonForLexiconFailure(defaultMessage, entryId) {
     const error = getOrigLangError()
     let message = defaultMessage
@@ -120,10 +167,11 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
   }
 
   /**
-   * external function to load lexicon from cached lexicon
+   * external function to get a gloss from the cached lexicon glosses. Does not fetch - if the gloss is not
+   *    loaded yet, the gloss returned is a status or error message (see messageToGloss)
    * @param {string} lexiconId - lexicon to search (ugl or uhl)
    * @param {string|number} entryId - numerical part of the strongs number (e.g. '00005')
-   * @return {*}
+   * @return {object} gloss in format `{ [lexiconId]: { [entryId]: gloss } }`
    */
   const getLexiconData = useCallback((lexiconId, entryId) => {
 
@@ -147,8 +195,8 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
   }, [])
 
   /**
-   * save updated lexicon words in state and in indexDB
-   * @param newLexiconGlosses
+   * save updated lexicon glosses in lexiconGlossesRef and in IndexedDB (gloss-store)
+   * @param {object} newLexiconGlosses - glosses keyed by strongs number
    * @return {Promise<void>}
    */
   async function updateLexiconGlosses(newLexiconGlosses) {
@@ -158,10 +206,12 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
   }
 
   /**
-   * called to prefetch all the lexicon data for a verse
-   * @param {object[]} verseObjects
-   * @param {string} languageId
-   * @return {Promise}
+   * called to prefetch all the lexicon data for a verse. Does nothing if languageId is not the original
+   *    language of the current lexicon. Saves the verse's strongs numbers, and fetches their glosses now
+   *    if glosses are already loaded (otherwise they are fetched once the lexicon cache is initialized).
+   * @param {object[]} verseObjects - verse objects of original language verse
+   * @param {string} languageId - language of the verse (e.g. 'el-x-koine' or 'hbo')
+   * @return {Promise<void>}
    */
   const fetchGlossesForVerse = useCallback(async (verseObjects, languageId) => {
     if (origlangLexConfig?.origLangId !== languageId) {
@@ -191,6 +241,10 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     }
   }, [origlangLexConfig, fetchingGlosses, strongsNumbersInVerse, lexiconGlossesRef, fetchGlossesForStrongsNumbers])
 
+  /**
+   * get the files from the cached lexicon repo zip
+   * @return {Promise<object>} zipped files containing gloss data
+   */
   async function getFilesFromCachedLexicon() {
     const files = await getFilesFromRepoZip({
       owner: origlangLexConfig.owner,
@@ -202,8 +256,10 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
   }
 
   /**
-   * used to preload glosses for a list of strongs numbers (useful to do as verse is loaded)
-   * @param {array} strongs
+   * used to preload glosses for a list of strongs numbers (useful to do as verse is loaded). Extracts any
+   *    glosses not already cached from the lexicon repo zip, and saves them to IndexedDB if any were added.
+   *    Does nothing if a fetch is already in progress or no lexicon config is loaded.
+   * @param {string[]} strongs - strongs numbers to look up
    * @return {Promise<void>}
    */
   const fetchGlossesForStrongsNumbers = useCallback(async (strongs) => {
@@ -238,6 +294,11 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     setFetchingGlosses
   ])
 
+  /**
+   * read a file from the lexicon folder in the cached lexicon repo zip
+   * @param {string} filename - file name within origlangLexConfig.lexiconPath
+   * @return {Promise<string|null>} file contents, or a falsy value if not found
+   */
   async function unzipFileFromCachedLexicon(filename) {
     const filePath = `${origlangLexConfig.lexiconPath}/${filename}`
     const file = await lexiconProps?.actions?.fileFromZip(filePath)
@@ -245,6 +306,11 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     return file
   }
 
+  /**
+   * read the lexicon entry file for a strongs number from the cached lexicon repo zip
+   * @param {string|number} strongs - numerical part of the strongs number
+   * @return {Promise<string|null>} file contents, or a falsy value if not found
+   */
   async function getGlossFromCachedLexicon(strongs) {
     const filename = `${strongs}.json`
     const file = await unzipFileFromCachedLexicon(filename)
@@ -252,6 +318,10 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     return file
   }
 
+  /**
+   * check if the lexicon repo zip is cached by trying to read the entry for strongs number 1
+   * @return {Promise<boolean>}
+   */
   async function isLexiconRepoCached() {
     const file = await getGlossFromCachedLexicon(1)
     // console.log(`initLexicon.isLexiconRepoCached`, !!file)
@@ -259,8 +329,10 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
   }
 
   /**
-   * find best fit lexicon repo for given languageId, testament, and owner
-   * @param {boolean} isNT
+   * find best fit lexicon repo for given languageId and testament, and save its config in greekLexConfig or
+   *    hebrewLexConfig. Searches owner test_org on master, falling back to unfoldingWord and to en (see
+   *    findBestLexicon). Sets the testament's lexicon error if no lexicon is found.
+   * @param {boolean} isNT - true for the Greek lexicon, false for the Hebrew lexicon
    * @return {Promise<void>}
    */
   async function initLexiconForTestament(isNT) {
@@ -277,7 +349,8 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
 
   useEffect(() => {
     /**
-     * find best fit lexicon repos for both testaments of given languageId and owner
+     * find best fit lexicon repos for both testaments of given languageId, current testament first.
+     *    Waits before each search so other resources can load first.
      * @return {Promise<void>}
      */
     async function getLexicons() {
@@ -292,6 +365,10 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     getLexicons()
   }, [languageId, server])
 
+  /**
+   * get the key for the current lexicon's glosses in IndexedDB (gloss-store)
+   * @return {string} path in format `server/owner/languageId_resourceId/ref`
+   */
   function getGlossesCachePath() {
     const lexiconCachePath = `${origlangLexConfig.server}/${origlangLexConfig.owner}/${origlangLexConfig.languageId}_${origlangLexConfig.resourceId}/${origlangLexConfig.ref}`
     return lexiconCachePath
@@ -299,7 +376,8 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
 
   useEffect(() => {
     /**
-     * make sure we have downloaded lexicon zip
+     * make sure we have downloaded lexicon zip (downloading and storing it in IndexedDB if needed), then load
+     *    cached glosses and set lexCacheInit. Sets the lexicon error if the zip could not be loaded.
      * @return {Promise<void>}
      */
     const loadLexiconDataForRepo = async () => {
