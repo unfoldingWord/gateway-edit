@@ -11,7 +11,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const PACKAGE_JSON = path.join(ROOT, 'package.json');
-const PACKAGES = [ 'enhanced-word-aligner-rcl' ]; // 'single-scripture-rcl'
+const PACKAGES = [ 'enhanced-word-aligner-rcl', 'single-scripture-rcl' ];
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -80,13 +80,14 @@ function compareVersions(a, b) {
 /**
  * Finds the newest <name>-<version>.tgz in ../<name>.
  * @param {string} name - package name
- * @returns {string} absolute path to the newest .tgz
+ * @returns {string|null} absolute path to the newest .tgz, or null if none was found (the reason is logged)
  */
 function findLatestTgz(name) {
   const dir = path.resolve(ROOT, '..', name);
 
   if (!fs.existsSync(dir)) {
-    throw new Error(`Folder not found: ${dir}`);
+    console.log(`${name}: skipped, folder not found: ${dir}`);
+    return null;
   }
 
   const prefix = `${name}-`;
@@ -98,7 +99,8 @@ function findLatestTgz(name) {
     .sort((a, b) => compareVersions(a.version, b.version));
 
   if (!builds.length) {
-    throw new Error(`No ${prefix}<version>.tgz files found in ${dir}`);
+    console.log(`${name}: skipped, no ${prefix}<version>.tgz files found in ${dir}`);
+    return null;
   }
   return path.join(dir, builds[builds.length - 1].file);
 }
@@ -109,6 +111,11 @@ function main() {
 
   for (const name of PACKAGES) {
     const latest = findLatestTgz(name);
+
+    if (!latest) {
+      continue;
+    }
+
     const current = packageJson.dependencies[name];
 
     if (current === latest) {
