@@ -1,7 +1,7 @@
 import React from 'react'
 import PropTypes from 'prop-types'
 import { Box } from '@mui/material'
-import { checkOrigQuote } from '@utils/origQuoteHelpers'
+import { checkOrigQuote, checkTnQuote } from '@utils/origQuoteHelpers'
 import { translate } from '@utils/lexiconHelpers'
 
 /**
@@ -63,6 +63,25 @@ export function getOrigQuoteHelperTexts(row, segments) {
   }
   const check = checkOrigQuote(row.OrigWords, row.Occurrence, segments)
   const helperTexts = { OrigWords: <FieldCheckText check={check.origWords} /> }
+  if ('Occurrence' in row) {
+    helperTexts.Occurrence = <FieldCheckText check={check.occurrence} />
+  }
+  return helperTexts
+}
+
+/**
+ * helper texts for the Quote and Occurrence fields of a tN row, for AddRowForm's
+ * fieldHelperTexts. Only columns the row has are included.
+ * @param {object} row - with Reference, Quote and Occurrence
+ * @param {object[]} segments - the original-language verse(s) of the Reference, from verseObjectsToSegments
+ * @return {object}
+ */
+export function getTnQuoteHelperTexts(row, segments) {
+  if (!row || !('Quote' in row)) {
+    return {}
+  }
+  const check = checkTnQuote(row.Quote, row.Occurrence, segments, row.Reference)
+  const helperTexts = { Quote: <FieldCheckText check={check.quote} /> }
   if ('Occurrence' in row) {
     helperTexts.Occurrence = <FieldCheckText check={check.occurrence} />
   }

@@ -383,3 +383,55 @@ export function checkOrigQuote(origWords, occurrence, segments = [], column = 'O
 
   return result
 }
+
+/**
+ * Check the Quote and Occurrence of a translationNotes (tN) row. tN differs from tWL:
+ * - introductions (Reference `front:intro`, `1:intro`) and general notes have no
+ *   Quote, and their Occurrence is 0
+ * - Occurrence -1 means the note is about every occurrence of the Quote in the verse
+ * - the Reference can be a range (`1:3-4`), so segments should cover all its verses
+ * Otherwise it is checked like tWL OrigWords (see checkOrigQuote).
+ * @param {string} quote
+ * @param {string|number} occurrence
+ * @param {object[]} segments - the verse(s) of the Reference, from verseObjectsToSegments,
+ *   or [] if not loaded
+ * @param {string} [reference] - the row's Reference
+ * @return {{ quote: object, occurrence: object }} each { status: 'ok'|'invalid'|'unknown', messages? }
+ */
+export function checkTnQuote(quote, occurrence, segments = [], reference = '') {
+  const ok = { status: 'ok' }
+  const invalid = (key) => ({ status: 'invalid', messages: [{ key, params: { column: 'Quote' } }] })
+  const quoteText = quote || ''
+  const occurrenceText = String(occurrence ?? '').trim()
+
+  if (/intro/.test(reference || '')) {
+    return {
+      quote: quoteText.trim() ? invalid('check.tn_intro_quote') : ok,
+      occurrence: occurrenceText === '0' ? ok : invalid('check.tn_intro_occurrence'),
+    }
+  }
+
+  if (!quoteText.trim()) { // a general note about the verse
+    return {
+      quote: ok,
+      occurrence: occurrenceText === '0' ? ok : invalid('check.tn_occurrence_without_quote'),
+    }
+  }
+
+  if (occurrenceText === '0') {
+    const { quote: quoteResult } = checkTnQuote(quote, '1', segments, reference)
+    return { quote: quoteResult, occurrence: invalid('check.tn_occurrence_zero') }
+  }
+
+  if (occurrenceText === '-1') { // every occurrence: the Quote only has to be in the verse
+    const { origWords } = checkOrigQuote(quote, '1', segments, 'Quote')
+    return { quote: origWords, occurrence: ok }
+  }
+
+  const { origWords, occurrence: occurrenceResult } = checkOrigQuote(quote, occurrence, segments, 'Quote')
+  const isBadNumber = occurrenceResult.messages?.[0]?.key === 'check.occurrence_whole_number'
+  return {
+    quote: origWords,
+    occurrence: isBadNumber ? invalid('check.tn_occurrence_number') : occurrenceResult,
+  }
+}

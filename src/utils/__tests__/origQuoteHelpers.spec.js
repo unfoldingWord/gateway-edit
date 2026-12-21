@@ -2,6 +2,7 @@ import {
   MAQAF,
   addWordRange,
   checkOrigQuote,
+  checkTnQuote,
   getQuoteParts,
   getWords,
   joinVerseObjects,
@@ -365,5 +366,49 @@ describe('checkOrigQuote', () => {
   it('checks only the values when the verse is not loaded', () => {
     expect(checkOrigQuote('λόγος', '1', [])).toEqual({ origWords: { status: 'unknown' }, occurrence: ok })
     expect(checkOrigQuote('λόγος', '0', []).occurrence.status).toEqual('invalid')
+  })
+})
+
+describe('checkTnQuote', () => {
+  const ok = { status: 'ok' }
+
+  it('accepts intro notes with no Quote and Occurrence 0', () => {
+    expect(checkTnQuote('', '0', [], 'front:intro')).toEqual({ quote: ok, occurrence: ok })
+    expect(checkTnQuote('', '0', [], '1:intro')).toEqual({ quote: ok, occurrence: ok })
+  })
+
+  it('warns about a Quote or a non-zero Occurrence on an intro note', () => {
+    expect(render(checkTnQuote('ὃ', '0', [], '1:intro').quote)).toEqual('Introduction notes have no Quote')
+    expect(render(checkTnQuote('', '1', [], '1:intro').occurrence)).toEqual('Occurrence is 0 for introduction notes')
+  })
+
+  it('accepts a general verse note with no Quote and Occurrence 0', () => {
+    expect(checkTnQuote('', '0', greekSegments, '1:1')).toEqual({ quote: ok, occurrence: ok })
+    expect(render(checkTnQuote('', '1', greekSegments, '1:1').occurrence))
+      .toEqual('Occurrence is 0 when there is no Quote (a note about the whole verse)')
+  })
+
+  it('checks a Quote against the verse like tWL, naming the Quote column', () => {
+    expect(checkTnQuote('ἀκηκόαμεν', '1', greekSegments, '1:1')).toEqual({ quote: ok, occurrence: ok })
+    expect(render(checkTnQuote('λόγος', '1', greekSegments, '1:1').quote)).toEqual('Quote is not in this verse')
+    expect(render(checkTnQuote('ὃ', '5', greekSegments, '1:1').occurrence))
+      .toEqual('This verse has only 4 occurrences of Quote')
+  })
+
+  it('accepts -1 for every occurrence when the Quote is in the verse', () => {
+    expect(checkTnQuote('ὃ', '-1', greekSegments, '1:1')).toEqual({ quote: ok, occurrence: ok })
+    expect(render(checkTnQuote('λόγος', '-1', greekSegments, '1:1').quote)).toEqual('Quote is not in this verse')
+  })
+
+  it('warns about Occurrence 0 with a Quote, and other bad numbers', () => {
+    expect(render(checkTnQuote('ὃ', '0', greekSegments, '1:1').occurrence))
+      .toEqual('Occurrence 0 is only for notes without a Quote; use 1 or more, or -1 for every occurrence')
+    expect(render(checkTnQuote('ὃ', '-2', greekSegments, '1:1').occurrence))
+      .toEqual('Occurrence should be a whole number, 1 or more, or -1 for every occurrence')
+    expect(render(checkTnQuote('ὃ', '', greekSegments, '1:1').occurrence)).toEqual('Occurrence is required')
+  })
+
+  it('cannot check the Quote against the verse when it is not loaded', () => {
+    expect(checkTnQuote('λόγος', '1', [], '1:1')).toEqual({ quote: { status: 'unknown' }, occurrence: ok })
   })
 })

@@ -49,7 +49,7 @@ import getSha from '@utils/getSha'
 import { StoreContext } from '@context/StoreContext'
 import { QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
 import EditTsvRowDialog from '@components/EditTsvRowDialog'
-import FieldCheckText, { getOrigQuoteHelperTexts } from '@components/FieldCheckText'
+import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts } from '@components/FieldCheckText'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
 import { checkTags } from '@utils/twLinkHelpers'
 import { verseObjectsToSegments } from '@utils/origQuoteHelpers'
@@ -76,6 +76,7 @@ export default function ResourceCard({
   onResourceError,
   originalLanguageId,
   origVerseObjects,
+  getOrigVerseObjectsForRef,
   owner,
   projectId,
   resourceId,
@@ -684,7 +685,15 @@ export default function ResourceCard({
   const QUOTE_COLUMNS = { twl: 'OrigWords', tn: 'Quote' }
   const quoteColumn = QUOTE_COLUMNS[cardResourceId]
   const canSelectOrigWords = isResourceTsv && !!quoteColumn && !!newRow && quoteColumn in newRow
-  const isOrigVerseLoaded = !!origVerseObjects?.length
+  const isTn = isResourceTsv && cardResourceId === 'tn'
+  // tN: the verse(s) of the new row's Reference, which can be a range such as 1:3-4
+  const tnRowReference = isTn ? newRow?.Reference : undefined
+  const tnRowVerseObjects = useMemo(
+    () => (tnRowReference && getOrigVerseObjectsForRef ? getOrigVerseObjectsForRef(tnRowReference) : null),
+    [tnRowReference, getOrigVerseObjectsForRef],
+  )
+  const quoteVerseObjects = tnRowVerseObjects || origVerseObjects
+  const isOrigVerseLoaded = !!quoteVerseObjects?.length
   const [isQuoteSelectorOpen, setIsQuoteSelectorOpen] = useState(false)
   const quoteSelectorBoundsState = useState(null)
   const [quoteSelectorBounds, setQuoteSelectorBounds] =
@@ -802,9 +811,11 @@ export default function ResourceCard({
     }
     : undefined
 
-  // tWL only: warn when TWLink is malformed or its tW article doesn't exist, when Tags
-  // don't fit, or when OrigWords/Occurrence aren't in the original-language verse
+  // tWL: warn when TWLink is malformed or its tW article doesn't exist, when Tags
+  // don't fit, or when OrigWords/Occurrence aren't in the original-language verse.
+  // tN: warn when Quote/Occurrence don't fit the verse(s) of the row's Reference.
   const origSegments = useMemo(() => verseObjectsToSegments(origVerseObjects), [origVerseObjects])
+  const quoteSegments = useMemo(() => verseObjectsToSegments(quoteVerseObjects), [quoteVerseObjects])
   const twArticleConfig = {
     server,
     owner,
@@ -819,6 +830,20 @@ export default function ResourceCard({
     isTwl && isAddRowDialogOpen && 'TWLink' in (newRow || {}),
   )
 
+  const getAddRowHelperTexts = () => {
+    if (isTwl) {
+      return {
+        TWLink: <FieldCheckText check={addRowTwLinkCheck} />,
+        Tags: <FieldCheckText check={checkTags(newRow?.Tags, newRow?.TWLink)} />,
+        ...getOrigQuoteHelperTexts(newRow, origSegments),
+      }
+    }
+    if (isTn) {
+      return getTnQuoteHelperTexts(newRow, quoteSegments)
+    }
+    return undefined
+  }
+
   const TsvForm = isResourceTsv
     ? (
         <AddRowForm
@@ -826,13 +851,7 @@ export default function ResourceCard({
           changeRowValue={changeRowValue}
           columnsFilterOptions={columnsFilterOptions}
           fieldAdornments={fieldAdornments}
-          fieldHelperTexts={isTwl
-            ? {
-              TWLink: <FieldCheckText check={addRowTwLinkCheck} />,
-              Tags: <FieldCheckText check={checkTags(newRow?.Tags, newRow?.TWLink)} />,
-              ...getOrigQuoteHelperTexts(newRow, origSegments),
-            }
-            : undefined}
+          fieldHelperTexts={getAddRowHelperTexts()}
         />
       )
     : null
@@ -872,7 +891,7 @@ export default function ResourceCard({
             onClose={() => setIsQuoteSelectorOpen(false)}
             title={quoteSelectorTitle}
             quoteColumn={quoteColumn}
-            verseObjects={origVerseObjects}
+            verseObjects={quoteVerseObjects}
             originalLanguageId={originalLanguageId}
             origWords={newRow[quoteColumn]}
             occurrence={newRow.Occurrence}
@@ -1050,6 +1069,8 @@ ResourceCard.propTypes = {
   originalLanguageId: PropTypes.string,
   /** tWL and tN: verseObjects of the current original-language verse, used to select OrigWords / Quote */
   origVerseObjects: PropTypes.array,
+  /** tN: returns the original-language verseObjects for a Reference such as 1:3-4 (or null) */
+  getOrigVerseObjectsForRef: PropTypes.func,
   owner: PropTypes.string.isRequired,
   projectId: PropTypes.string.isRequired,
   resourceId: PropTypes.string.isRequired,

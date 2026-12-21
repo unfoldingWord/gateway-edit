@@ -272,5 +272,10 @@
   "check.occurrence_too_high_one"  : "This verse has only 1 occurrence of {{column}}",
   "check.occurrence_too_high_many" : "This verse has only {{count}} occurrences of {{column}}",
   "check.occurrence_too_high_first_one"  : "This verse has only 1 occurrence of the first part of {{column}}",
-  "check.occurrence_too_high_first_many" : "This verse has only {{count}} occurrences of the first part of {{column}}"
+  "check.occurrence_too_high_first_many" : "This verse has only {{count}} occurrences of the first part of {{column}}",
+  "check.tn_intro_quote"           : "Introduction notes have no Quote",
+  "check.tn_intro_occurrence"      : "Occurrence is 0 for introduction notes",
+  "check.tn_occurrence_without_quote" : "Occurrence is 0 when there is no Quote (a note about the whole verse)",
+  "check.tn_occurrence_zero"       : "Occurrence 0 is only for notes without a Quote; use 1 or more, or -1 for every occurrence",
+  "check.tn_occurrence_number"     : "Occurrence should be a whole number, 1 or more, or -1 for every occurrence"
 }

@@ -19,6 +19,7 @@ import { makeStyles } from '@material-ui/core/styles'
 import {
   fixOccurrence,
   getVersesForRef,
+  getVersesForRefStr,
   NT_ORIG_LANG,
   NT_ORIG_LANG_BIBLE,
   ORIGINAL_SOURCE,
@@ -561,6 +562,21 @@ function WorkspaceContainer() {
     return verseObjectsList.length ? joinVerseObjects(verseObjectsList) : null
   }, [originalScriptureBookObjects, bookId, chapter, verse, twlOriginalLanguageId])
 
+  /**
+   * original-language verse(s) for a TSV row's Reference, such as `1:3` or the range `1:3-4`,
+   * so a tN Quote can be checked against every verse of its note
+   * @param {string} refStr - <chapter>:<verse or range>
+   * @return {object[]|null} verseObjects, or null if the book isn't loaded or there is no such verse
+   */
+  const getOrigVerseObjectsForRef = useCallback((refStr) => {
+    if (!refStr || !originalScriptureBookObjects || originalScriptureBookObjects.fetchedBook !== bookId || /intro/.test(refStr)) {
+      return null
+    }
+    const verses = getVersesForRefStr(refStr, originalScriptureBookObjects, twlOriginalLanguageId)
+    const verseObjectsList = (verses || []).map(verseRef => verseRef?.verseData?.verseObjects).filter(Boolean)
+    return verseObjectsList.length ? joinVerseObjects(verseObjectsList) : null
+  }, [originalScriptureBookObjects, bookId, twlOriginalLanguageId])
+
   const commonResourceCardConfigs = {
     appRef,
     authentication,
@@ -772,6 +788,7 @@ function WorkspaceContainer() {
       selectedQuote: selectedQuote,
       updateTaDetails: updateTaDetails,
       origVerseObjects: twlOrigVerseObjects,
+      getOrigVerseObjectsForRef,
       originalLanguageId: twlOriginalLanguageId,
       getLexiconData,
       loggedInUser: loggedInUser,
