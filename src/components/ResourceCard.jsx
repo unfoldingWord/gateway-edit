@@ -995,7 +995,7 @@ export default function ResourceCard({
     )
     : null
 
-  const TsvAddAndDeleteButtons = <>{AddTsvButton}{EditTsvButton}{DeleteTsvButton}</>
+  const TsvAddAndDeleteButtons = <>{AddTsvButton}{DeleteTsvButton}{EditTsvButton}</>
 
   // buttons for each row of the tWL list; with editing on, also a button to edit the row
   const twlRowActionButtons = ({ rowIndex }) => (
