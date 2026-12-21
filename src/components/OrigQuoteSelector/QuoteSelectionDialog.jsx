@@ -28,6 +28,7 @@ export default function QuoteSelectionDialog({
   initialPosition,
   initialSize,
   onBoundsChange,
+  getLexiconData,
 }) {
   const segments = useMemo(() => verseObjectsToSegments(verseObjects), [verseObjects])
 
@@ -67,6 +68,7 @@ export default function QuoteSelectionDialog({
         isRtl={originalLanguageId === 'hbo'}
         matched={matched}
         fontSize={originalLanguageId === 'hbo' ? '1.6rem' : '1.25rem'}
+        getLexiconData={getLexiconData}
       />
     </ModelessDialog>
   )
@@ -87,4 +89,6 @@ QuoteSelectionDialog.propTypes = {
   initialPosition: PropTypes.object,
   initialSize: PropTypes.object,
   onBoundsChange: PropTypes.func,
+  /** optional: shows each word's lexicon entry on hover */
+  getLexiconData: PropTypes.func,
 }

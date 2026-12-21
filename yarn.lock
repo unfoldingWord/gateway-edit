@@ -11952,9 +11952,9 @@ scripture-resources-rcl@6.6.2:
     word-aligner "^1.0.0"
     xregexp "^4.1.1"
 
-"scripture-tsv@file:../scripture-tsv/scripture-tsv-1.2.1-beta.3.tgz":
-  version "1.2.1-beta.3"
-  resolved "file:../scripture-tsv/scripture-tsv-1.2.1-beta.3.tgz#953e0d6a1ab6d2c11df757bff90cd92698a3394c"
+"scripture-tsv@file:../scripture-tsv/scripture-tsv-1.2.1-beta.7.tgz":
+  version "1.2.1-beta.7"
+  resolved "file:../scripture-tsv/scripture-tsv-1.2.1-beta.7.tgz#b0fbf7225f2692d5defa6e808dc335a6509ba4d3"
   dependencies:
     dompurify "^3.1.2"
     lodash.clonedeep "^4.5.0"
@@ -12145,9 +12145,9 @@ simple-swizzle@^0.2.2:
   dependencies:
     is-arrayish "^0.3.1"
 
-"single-scripture-rcl@file:../single-scripture-rcl/single-scripture-rcl-v3.5.8-beta.4.tgz":
-  version "3.5.8-beta.4"
-  resolved "file:../single-scripture-rcl/single-scripture-rcl-v3.5.8-beta.4.tgz#2b537524f4682fb84fb6b7903041a6ca13602e89"
+"single-scripture-rcl@file:../single-scripture-rcl/single-scripture-rcl-v3.5.8-beta.6.tgz":
+  version "3.5.8-beta.6"
+  resolved "file:../single-scripture-rcl/single-scripture-rcl-v3.5.8-beta.6.tgz#d265d4613865e8ff49ed6fdf4949f0f70ff6ca8c"
   dependencies:
     "@react-hookz/deep-equal" "^1.0.4"
     "@types/react" "^17.0.0"
@@ -13111,9 +13111,9 @@ transform-runtime@0.0.0:
   resolved "https://registry.yarnpkg.com/transform-runtime/-/transform-runtime-0.0.0.tgz#e714d9b69211dd9537939d50e3aa5788c442b85c"
   integrity sha512-PX3vXzO8lucrVm82vZb7BABBLHyMDPGzn9zElHr+DnvtS3JPXtqwB1iTRe+D6iFXYmjtAF3zH7O0Xc5XpLpMEg==
 
-"translation-helps-rcl@file:../translation-helps-rcl/translation-helps-rcl-v3.6.11-beta.4.tgz":
-  version "3.6.11-beta.4"
-  resolved "file:../translation-helps-rcl/translation-helps-rcl-v3.6.11-beta.4.tgz#2e586dd58b574cdf6afa694e94f5dfc2e5cce822"
+"translation-helps-rcl@file:../translation-helps-rcl/translation-helps-rcl-v3.6.11-beta.7.tgz":
+  version "3.6.11-beta.7"
+  resolved "file:../translation-helps-rcl/translation-helps-rcl-v3.6.11-beta.7.tgz#6f293e619931c3131c2eb6b9a46675476980bfbd"
   dependencies:
     "@gwdevs/extensible-rcl" "^1.0.1"
     "@mui/styled-engine" "npm:@mui/styled-engine-sc@latest"

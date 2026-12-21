@@ -6,7 +6,8 @@ import React, {
 } from 'react'
 import PropTypes from 'prop-types'
 import { IconButton, Tooltip } from '@mui/material'
-import { TextFields as SelectWordsIcon } from '@mui/icons-material'
+import { RxLink2 as SelectWordsIcon } from 'react-icons/rx'
+import { EditOutlined as EditIcon } from '@mui/icons-material'
 import {
   Card,
   CardContent,
@@ -47,6 +48,9 @@ import generateEditFilePath from '@utils/generateEditFilePath'
 import getSha from '@utils/getSha'
 import { StoreContext } from '@context/StoreContext'
 import { QuoteSelectionDialog } from '@components/OrigQuoteSelector'
+import EditTsvRowDialog from '@components/EditTsvRowDialog'
+import TwLinkHelperText from '@components/TwLinkHelperText'
+import useTwLinkCheck from '@hooks/useTwLinkCheck'
 import { delay } from '../utils/resources'
 
 export default function ResourceCard({
@@ -58,6 +62,7 @@ export default function ResourceCard({
   disableNavigation,
   errorMessage = null,
   filePath,
+  getLexiconData,
   hideMarkdownToggle,
   id,
   initialFilters = null,
@@ -109,6 +114,9 @@ export default function ResourceCard({
 
   const cardResourceId = (resourceId === 'twl') && (viewMode === 'markdown') ? 'tw' : resourceId
   const isResourceTsv = ['tn', 'tq', 'twl'].includes(cardResourceId)
+  // Add/Remove resources to/from the array to enable or disable edit mode.
+  const editableResources = ['tw', 'ta', 'tn', 'tq', 'twl']
+  const editable = editableResources.includes(cardResourceId)
   const isObs = projectId === 'obs'
   const smallFileSize = 1000;
 
@@ -591,6 +599,13 @@ export default function ResourceCard({
 
   const columnsFilter = ['Reference', 'Chapter', 'Verse', 'SupportReference'];
 
+  // the file content after the last TSV edit, so an edit can be saved straight away
+  const lastTsvContentRef = useRef(null)
+  const updateTsvContent = (newContent) => {
+    lastTsvContentRef.current = newContent
+    updateTempContent(newContent)
+  }
+
   /**
    * Adds a row to a TSV (Tab-Separated Values) data set.
    *
@@ -631,7 +646,7 @@ export default function ResourceCard({
   }
 
   const { getTsvRow, onTsvAdd, onTsvDelete, onTsvEdit } = isResourceTsv
-    ? useTsvData({ tsvs, verse, chapter, itemIndex, setContent: updateTempContent })
+    ? useTsvData({ tsvs, verse, chapter, itemIndex, setContent: updateTsvContent })
     : {}
 
   const {
@@ -682,6 +697,91 @@ export default function ResourceCard({
     Object.entries(changes).forEach(([columnName, value]) => changeRowValue(columnName, value))
   }
 
+  // tWL only: dialog for editing all the columns of an existing row
+  // (not tied to markdownView: the tWL list hides that toggle, like the Add and Delete buttons do)
+  const canEditRows = isResourceTsv && cardResourceId === 'twl' && editable
+  // rows changed by the edit dialog: the list shows their new values until the reload after saving
+  const [editedRows, setEditedRows] = useState([])
+  const [editRowIndex, setEditRowIndex] = useState(null)
+  const editRow = (editRowIndex !== null) ? getTsvRow?.(editRowIndex) : null
+  const editRowDialogBoundsState = useState(null)
+  const [editRowDialogBounds, setEditRowDialogBounds] =
+    useUserLocalStorage?.(`editRowDialogBounds_${resourceId}`, null) || editRowDialogBoundsState
+
+  useEffect(() => {
+    setEditedRows([])
+    setEditRowIndex(null)
+  }, [bookId, chapter, verse, filePath])
+
+  // only one editor at a time: opening the add row dialog closes the edit dialog
+  useEffect(() => {
+    if (isAddRowDialogOpen) {
+      setEditRowIndex(null)
+    }
+  }, [isAddRowDialogOpen])
+
+  const getTwlCheck = (row) => {
+    const twLinkParts = (row?.TWLink || '').split('/')
+    return {
+      quote: row?.OrigWords,
+      occurrence: row?.Occurrence,
+      SupportReference: twLinkParts[twLinkParts.length - 1],
+      reference: row?.Reference,
+    }
+  }
+
+  const openEditRowDialog = (rowIndex) => {
+    // same as clicking the row: don't lose unsaved tW edits when the selection changes
+    const prompt = showSaveChangesPrompt ? showSaveChangesPrompt('tw', setContent) : Promise.resolve()
+    prompt.then(() => {
+      setItemIndexPure(rowIndex)
+      const row = getTsvRow(rowIndex)
+      row && setCurrentCheck?.(getTwlCheck(row))
+      isAddRowDialogOpen && closeAddRowDialog()
+      setEditRowIndex(rowIndex)
+    })
+  }
+
+  /**
+   * apply the edit dialog's changes to its row and save the file
+   * @param {object} changes - edited columns
+   */
+  const saveEditedRow = (changes) => {
+    const rowIndex = editRowIndex
+    const row = getTsvRow(rowIndex)
+    if (!row) {
+      setEditRowIndex(null)
+      return
+    }
+    const newRow = { ...row, ...changes }
+    delete newRow.glQuote
+    delete newRow.markdown
+    delete newRow.filePath
+    delete newRow.fetchResponse
+    lastTsvContentRef.current = null
+    onTsvEdit(newRow, rowIndex)
+    setEditedRows(rows => rows.includes(rowIndex) ? rows : [...rows, rowIndex])
+    setCurrentCheck?.(getTwlCheck(newRow))
+    setEditRowIndex(null)
+    if (lastTsvContentRef.current) {
+      handleSaveEdit(lastTsvContentRef.current)
+    }
+  }
+
+  // items come from the last load, so show rows changed by the edit dialog from the TSV data
+  const listItems = (editedRows.length && items)
+    ? items.map((listItem, index) => {
+      const tsvRow = editedRows.includes(index) ? getTsvRow(index) : null
+      if (!tsvRow || (listItem?.ID && tsvRow.ID !== listItem.ID)) {
+        return listItem
+      }
+      const changedValues = Object.fromEntries(Object.keys(listItem)
+        .filter(column => column in tsvRow)
+        .map(column => [column, tsvRow[column]]))
+      return { ...listItem, ...changedValues }
+    })
+    : items
+
   const fieldAdornments = canSelectOrigWords
     ? {
       OrigWords: (
@@ -702,6 +802,21 @@ export default function ResourceCard({
     }
     : undefined
 
+  // tWL only: warn when TWLink is malformed or its tW article doesn't exist
+  const twArticleConfig = {
+    server,
+    owner,
+    languageId,
+    ref: appRef || 'master',
+    token: authentication?.token?.sha1,
+  }
+  const isTwl = isResourceTsv && cardResourceId === 'twl'
+  const addRowTwLinkCheck = useTwLinkCheck(
+    newRow?.TWLink,
+    twArticleConfig,
+    isTwl && isAddRowDialogOpen && 'TWLink' in (newRow || {}),
+  )
+
   const TsvForm = isResourceTsv
     ? (
         <AddRowForm
@@ -709,6 +824,7 @@ export default function ResourceCard({
           changeRowValue={changeRowValue}
           columnsFilterOptions={columnsFilterOptions}
           fieldAdornments={fieldAdornments}
+          fieldHelperTexts={isTwl ? { TWLink: <TwLinkHelperText check={addRowTwLinkCheck} /> } : undefined}
         />
       )
     : null
@@ -716,8 +832,14 @@ export default function ResourceCard({
   // The buttons are rendered in every row of the tWL list, so the dialogs are kept
   // separate and rendered only once (see TsvDialogs below). Otherwise each row
   // would open its own copy of the dialog.
+  // A new row starts as a copy of the row Add was clicked on (the current row for
+  // the toolbar button). getTsvRow includes unsaved edits to that row.
   const AddTsvButton = isResourceTsv
-    ? <AddRowButton onClick={openAddRowDialog} />
+    ? <AddRowButton onClick={() => openAddRowDialog(getTsvRow(itemIndex))} />
+    : null
+
+  const getRowAddButton = (rowIndex) => isResourceTsv
+    ? <AddRowButton onClick={() => openAddRowDialog(getTsvRow(rowIndex) || rowIndex)} />
     : null
 
   const DeleteTsvButton = isResourceTsv
@@ -749,6 +871,28 @@ export default function ResourceCard({
             initialPosition={quoteSelectorBounds ? { x: quoteSelectorBounds.x, y: quoteSelectorBounds.y } : undefined}
             initialSize={quoteSelectorBounds ? { width: quoteSelectorBounds.width, height: quoteSelectorBounds.height } : undefined}
             onBoundsChange={setQuoteSelectorBounds}
+            getLexiconData={getLexiconData}
+          />
+        )}
+        {canEditRows && (
+          <EditTsvRowDialog
+            open={!!editRow}
+            row={editRow}
+            title={`Edit Row - ${bookId?.toUpperCase()} ${editRow?.Reference || `${chapter}:${verse}`}${editRow?.ID ? ` (${editRow.ID})` : ''}`}
+            onClose={() => setEditRowIndex(null)}
+            onSave={saveEditedRow}
+            columnsFilterOptions={columnsFilterOptions}
+            initialPosition={editRowDialogBounds ? { x: editRowDialogBounds.x, y: editRowDialogBounds.y } : undefined}
+            initialSize={editRowDialogBounds ? { width: editRowDialogBounds.width, height: editRowDialogBounds.height } : undefined}
+            onBoundsChange={setEditRowDialogBounds}
+            origVerseObjects={origVerseObjects}
+            originalLanguageId={originalLanguageId}
+            getLexiconData={getLexiconData}
+            quoteSelectorTitle={`Select Original Words - ${bookId?.toUpperCase()} ${chapter}:${verse}`}
+            quoteSelectorPosition={quoteSelectorBounds ? { x: quoteSelectorBounds.x, y: quoteSelectorBounds.y } : undefined}
+            quoteSelectorSize={quoteSelectorBounds ? { width: quoteSelectorBounds.width, height: quoteSelectorBounds.height } : undefined}
+            onQuoteSelectorBoundsChange={setQuoteSelectorBounds}
+            twArticleConfig={twArticleConfig}
           />
         )}
         <DeleteRowDialog
@@ -763,9 +907,29 @@ export default function ResourceCard({
 
   const TsvAddAndDeleteButtons = <>{AddTsvButton}{DeleteTsvButton}</>
 
-  // Add/Remove resources to/from the array to enable or disable edit mode.
-  const editableResources = ['tw', 'ta', 'tn', 'tq', 'twl']
-  const editable = editableResources.includes(cardResourceId)
+  // buttons for each row of the tWL list; with editing on, also a button to edit the row
+  const twlRowActionButtons = ({ rowIndex }) => (
+    <>
+      {getRowAddButton(rowIndex)}
+      {DeleteTsvButton}
+      {canEditRows && (
+        <Tooltip title="Edit this row">
+          <span>
+            <IconButton
+              aria-label="edit this row"
+              onClick={(event) => {
+                event.stopPropagation() // the row's own click handler would toggle its selection
+                openEditRowDialog(rowIndex)
+              }}
+              color={editRowIndex === rowIndex ? 'primary' : 'default'}
+            >
+              <EditIcon />
+            </IconButton>
+          </span>
+        </Tooltip>
+      )}
+    </>
+  )
 
   const onRenderToolbar = ({ items: toolbarItems }) =>
     [...toolbarItems
@@ -818,7 +982,7 @@ export default function ResourceCard({
           fontSize={fontSize}
           id={`${id}_content`}
           item={item}
-          items={items}
+          items={listItems}
           languageId={languageId}
           markdown={
             (cardResourceId === 'ta' || cardResourceId === 'tw') &&
@@ -829,7 +993,7 @@ export default function ResourceCard({
           markdownView={markdownView}
           onEdit={updateTempContent}
           onTsvEdit={onTsvEdit}
-          twlActionButtons={TsvAddAndDeleteButtons}
+          twlActionButtons={twlRowActionButtons}
           selectedQuote={selectedQuote}
           setContent={setContent}
           setCurrentCheck={setCurrentCheck}
@@ -857,6 +1021,8 @@ ResourceCard.propTypes = {
   disableNavigation: PropTypes.bool,
   errorMessage: PropTypes.string,
   filePath: PropTypes.string,
+  /** tWL only: lexicon lookup for the words in the quote selector (see useLexicon) */
+  getLexiconData: PropTypes.func,
   hideMarkdownToggle: PropTypes.bool,
   id: PropTypes.string,
   languageId: PropTypes.string.isRequired,

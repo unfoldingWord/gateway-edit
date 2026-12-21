@@ -66,7 +66,7 @@ export function verseObjectsToSegments(verseObjects) {
           addText(' ') // keep adjacent words apart
         }
         segments.push({
-          type: 'word', text, tokens: normalized.split(' '), wordIndex: wordIndex++,
+          type: 'word', text, tokens: normalized.split(' '), wordIndex: wordIndex++, wordObject: verseObject,
         })
       } else if (verseObject.type === 'footnote') {
         continue

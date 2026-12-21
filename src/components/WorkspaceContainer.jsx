@@ -803,6 +803,7 @@ function WorkspaceContainer() {
       selectedQuote: selectedQuote,
       origVerseObjects: twlOrigVerseObjects,
       originalLanguageId: twlOriginalLanguageId,
+      getLexiconData,
       disableFilters: true,
       disableNavigation: true,
       hideMarkdownToggle: true,

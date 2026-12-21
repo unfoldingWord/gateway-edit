@@ -60,6 +60,15 @@ describe('verseObjectsToSegments', () => {
     expect(greekSegments.map(segment => segment.text).join('')).toEqual(GREEK)
   })
 
+  it('keeps each word\'s verseObject (for the lexicon tooltip), including words inside milestones', () => {
+    const wordObject = { type: 'word', text: 'λόγου', strong: 'G30560', lemma: 'λόγος' }
+    const segments = verseObjectsToSegments([
+      { type: 'milestone', tag: 'zaln', children: [wordObject] },
+    ])
+    expect(getWords(segments)[0].wordObject).toBe(wordObject)
+    getWords(hebrewSegments).forEach(word => expect(word.wordObject?.type).toEqual('word'))
+  })
+
   it('flattens milestones and keeps Hebrew words with a word joiner as one word', () => {
     const words = getWords(hebrewSegments)
     expect(words.map(word => word.text)).toEqual(hebrewWords)

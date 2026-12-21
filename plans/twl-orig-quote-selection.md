@@ -51,11 +51,17 @@ Done:
 - Step 1 (scripture-tsv): `ModelessDialog` (exported; drag/resize, `onBoundsChange`, restored bounds kept on screen), `AddRowDialogModeless` wraps it, `AddRowForm` has `fieldAdornments` and controlled text fields.
 - Steps 2–5 (gateway-edit): `src/components/OrigQuoteSelector/` (`QuoteSelectionArea`, `QuoteSelectionDialog`), `src/utils/origQuoteHelpers.js` + 55 Jest tests, tWL verse objects passed from `WorkspaceContainer`, selector button and live two-way sync in `ResourceCard`, Add Row and selector bounds saved per user (`addRowDialogBounds_<resourceId>`, `quoteSelectionDialogBounds`).
 - Add Row dialog no longer opens once per tWL row (dialogs rendered once, outside `Card`).
+- Existing tWL rows are edited with the Edit dialog (below), which has the quote selector on OrigWords. (A per-row select-words button was tried and removed.) translation-helps-rcl `TsvList`: `renderedActionButtons` can be a function `({ rowIndex, item })`, and the inline inputs show values changed from outside.
+- Add Row starts as a copy of the row Add was clicked on (the current row for the toolbar Add button of tN/tQ), with a new ID; unsaved edits to that row are included. scripture-tsv: `rowGenerateFromRow` + `openAddRowDialog(rowIndex | row)` in `useAddTsv` (uses the `itemIndex` prop when given nothing).
+- Hovering over a word in the selector shows its lexicon entry, the same as the scripture card's word popup (`WordLexiconTooltip`: tc-ui-toolkit `lookupStrongsNumbers` + `WordLexiconDetails`, with `getLexiconData` from `useLexicon` passed down from `WorkspaceContainer`). Hidden while dragging.
+- Each tWL row has an Edit (pencil) button that opens `EditTsvRowDialog`: a modeless form (scripture-tsv `ModelessDialog` + `AddRowForm`) for every column but Reference and ID, with the quote selector on OrigWords. Changes stay in the dialog until Save, which updates the row and saves the file (like Add); Cancel discards. Bounds saved as `editRowDialogBounds_<resourceId>`.
+- TWLink check in the Add Row and Edit Row dialogs: a warning under the field when the link is malformed (`rc://*/tw/dict/bible/<kt|names|other>/<article>`) or its article isn't in `<owner>/<languageId>_tw` at `appRef` (DCS contents API, debounced, cached). Warning only, doesn't block saving. `src/utils/twLinkHelpers.js` (+ tests), `src/hooks/useTwLinkCheck.jsx`, `src/components/TwLinkHelperText.jsx`; scripture-tsv `AddRowForm` has `fieldHelperTexts`.
+- Both selector buttons use the aligner link icon (`RxLink2` from `react-icons/rx`), the same as the scripture card.
 - Fixes found on the way: translation-helps-rcl `BranchMerger/index.js` import; single-scripture-rcl `import type` for `ScriptureALignmentEditProps`; Vite local-source dev fixes (`vite.config.js`, `scripts/use-local-deps.sh`).
 
 Left to do:
 - Manual checks in step 8, especially Hebrew (OT book), drag selection, and saved dialog bounds after reload.
-- Selector when editing an existing tWL row: inline editing is in translation-helps-rcl `TsvList`, not in gateway-edit.
+- Manual check of the Edit row dialog: pencil button on a row, edit and Save (saves the file), Cancel, quote selector on OrigWords, list shows the new values.
 - Drag selection uses pointer events on words, so on touch screens only tapping works.
 - Before merging: publish scripture-tsv, single-scripture-rcl and translation-helps-rcl; point gateway-edit `package.json` at the published versions instead of local `.tgz` paths; then remove the `single-scripture-rcl-type-imports` plugin from `vite.config.js` (only needed for single-scripture-rcl 3.5.7).
 

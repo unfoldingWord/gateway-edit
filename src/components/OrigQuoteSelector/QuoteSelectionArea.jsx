@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import { Box, Button, Typography } from '@mui/material'
 import { addWordRange, toggleWord } from '@utils/origQuoteHelpers'
+import WordLexiconTooltip from './WordLexiconTooltip'
 
 const SELECTED_BACKGROUND = 'rgba(49, 173, 227, 0.35)' // Inspire #31ADE3
 const PREVIEW_BACKGROUND = 'rgba(112, 201, 204, 0.45)' // Cultivate #70C9CC
@@ -18,6 +19,7 @@ export default function QuoteSelectionArea({
   isRtl = false,
   matched = true,
   fontSize = '1.25rem',
+  getLexiconData,
 }) {
   const [drag, setDrag] = useState(null) // { from, to } word indexes while dragging
   const dragRef = useRef(null)
@@ -101,6 +103,7 @@ export default function QuoteSelectionArea({
       }}>
         <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
           Click a word, or drag across words, to select them. Gaps are joined with &amp;.
+          {getLexiconData ? ' Hover over a word to see its lexicon entry.' : ''}
         </Typography>
         <Button
           size="small"
@@ -136,23 +139,29 @@ export default function QuoteSelectionArea({
           }
           const { wordIndex } = segment
           return (
-            <span
+            <WordLexiconTooltip
               key={`w${wordIndex}`}
-              role="checkbox"
-              aria-checked={isSelected(wordIndex)}
-              tabIndex={0}
-              data-word-index={wordIndex}
-              onPointerDown={e => onWordPointerDown(e, wordIndex)}
-              onPointerEnter={() => onWordPointerEnter(wordIndex)}
-              onKeyDown={e => onWordKeyDown(e, wordIndex)}
-              style={{
-                backgroundColor: getWordBackground(wordIndex),
-                borderRadius: 3,
-                cursor: 'pointer',
-              }}
+              wordObject={segment.wordObject}
+              getLexiconData={getLexiconData}
+              disabled={!!drag}
             >
-              {segment.text}
-            </span>
+              <span
+                role="checkbox"
+                aria-checked={isSelected(wordIndex)}
+                tabIndex={0}
+                data-word-index={wordIndex}
+                onPointerDown={e => onWordPointerDown(e, wordIndex)}
+                onPointerEnter={() => onWordPointerEnter(wordIndex)}
+                onKeyDown={e => onWordKeyDown(e, wordIndex)}
+                style={{
+                  backgroundColor: getWordBackground(wordIndex),
+                  borderRadius: 3,
+                  cursor: 'pointer',
+                }}
+              >
+                {segment.text}
+              </span>
+            </WordLexiconTooltip>
           )
         })}
       </Box>
@@ -172,4 +181,6 @@ QuoteSelectionArea.propTypes = {
   /** false if the current OrigWords text is not in the verse */
   matched: PropTypes.bool,
   fontSize: PropTypes.string,
+  /** optional: shows each word's lexicon entry on hover (see useLexicon) */
+  getLexiconData: PropTypes.func,
 }
