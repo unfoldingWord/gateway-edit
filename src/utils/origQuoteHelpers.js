@@ -323,31 +323,34 @@ export function addWordRange(selection, fromWordIndex, toWordIndex) {
 /**
  * Check the OrigWords and Occurrence of a tWL row against the original-language
  * verse. Without the verse (segments empty) only the values themselves are checked.
- * Each result is { status: 'ok'|'invalid'|'unknown', message? }.
+ * Each result is { status: 'ok'|'invalid'|'unknown', messages? }, where messages
+ * are { key, params } for translate() (see CheckMessage in twLinkHelpers).
  * @param {string} origWords
  * @param {string|number} occurrence
  * @param {object[]} segments - from verseObjectsToSegments, or [] if the verse isn't loaded
+ * @param {string} [column='OrigWords'] - name of the quote column, used in the messages
  * @return {{ origWords: object, occurrence: object }}
  */
-export function checkOrigQuote(origWords, occurrence, segments = []) {
+export function checkOrigQuote(origWords, occurrence, segments = [], column = 'OrigWords') {
+  const invalid = (key, params) => ({ status: 'invalid', messages: [{ key, params: { column, ...params } }] })
   const ok = { status: 'ok' }
   const result = { origWords: ok, occurrence: ok }
   const quote = origWords || ''
   const occurrenceText = String(occurrence ?? '').trim()
 
   if (!quote.trim()) {
-    result.origWords = { status: 'invalid', message: 'OrigWords is required' }
+    result.origWords = invalid('check.quote_required')
   } else if (quote !== quote.trim() || /\s{2,}/.test(quote)) {
-    result.origWords = { status: 'invalid', message: 'OrigWords has extra spaces' }
+    result.origWords = invalid('check.quote_extra_spaces')
   }
 
   const occurrenceNumber = Number(occurrenceText)
   const isValidOccurrence = /^\d+$/.test(occurrenceText) && occurrenceNumber >= 1
 
   if (!occurrenceText) {
-    result.occurrence = { status: 'invalid', message: 'Occurrence is required' }
+    result.occurrence = invalid('check.occurrence_required')
   } else if (!isValidOccurrence) {
-    result.occurrence = { status: 'invalid', message: 'Occurrence should be a whole number, 1 or more' }
+    result.occurrence = invalid('check.occurrence_whole_number')
   }
 
   const parts = getQuoteParts(quote)
@@ -362,25 +365,20 @@ export function checkOrigQuote(origWords, occurrence, segments = []) {
 
   const missingPart = parts.find(part => !findTokenMatches(verseTokens, part).length)
   if (missingPart) {
-    result.origWords = {
-      status: 'invalid',
-      message: parts.length > 1 ? 'A part of OrigWords is not in this verse' : 'OrigWords is not in this verse',
-    }
+    result.origWords = invalid(parts.length > 1 ? 'check.quote_part_not_in_verse' : 'check.quote_not_in_verse')
     return result
   }
 
   const firstMatchCount = findTokenMatches(verseTokens, parts[0]).length
   if (isValidOccurrence && occurrenceNumber > firstMatchCount) {
-    const what = parts.length > 1 ? 'the first part of OrigWords' : 'OrigWords'
-    result.occurrence = {
-      status: 'invalid',
-      message: `This verse has only ${firstMatchCount} occurrence${firstMatchCount > 1 ? 's' : ''} of ${what}`,
-    }
+    const firstPart = parts.length > 1 ? '_first' : ''
+    const count = firstMatchCount > 1 ? 'many' : 'one'
+    result.occurrence = invalid(`check.occurrence_too_high${firstPart}_${count}`, { count: firstMatchCount })
     return result
   }
 
   if (isValidOccurrence && parts.length > 1 && !quoteToSelection(quote, occurrenceText, segments).matched) {
-    result.origWords = { status: 'invalid', message: 'The parts of OrigWords are not in this order in the verse' }
+    result.origWords = invalid('check.quote_parts_order')
   }
 
   return result

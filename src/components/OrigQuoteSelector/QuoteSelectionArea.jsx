@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import PropTypes from 'prop-types'
 import { Box, Button, Typography } from '@mui/material'
 import { addWordRange, toggleWord } from '@utils/origQuoteHelpers'
+import { translate } from '@utils/lexiconHelpers'
 import WordLexiconTooltip from './WordLexiconTooltip'
 
 const SELECTED_BACKGROUND = 'rgba(49, 173, 227, 0.35)' // Inspire #31ADE3
@@ -20,6 +21,7 @@ export default function QuoteSelectionArea({
   matched = true,
   fontSize = '1.25rem',
   getLexiconData,
+  quoteColumn = 'OrigWords',
 }) {
   const [drag, setDrag] = useState(null) // { from, to } word indexes while dragging
   const dragRef = useRef(null)
@@ -102,8 +104,8 @@ export default function QuoteSelectionArea({
         display: 'flex', alignItems: 'center', gap: 1, my: 1,
       }}>
         <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
-          Click a word, or drag across words, to select them. Gaps are joined with &amp;.
-          {getLexiconData ? ' Hover over a word to see its lexicon entry.' : ''}
+          {translate('quote_select.instructions')}
+          {getLexiconData ? ` ${translate('quote_select.lexicon_hint')}` : ''}
         </Typography>
         <Button
           size="small"
@@ -111,12 +113,12 @@ export default function QuoteSelectionArea({
           onClick={() => onSelectionChange([])}
           disabled={!selection.length}
         >
-          Clear
+          {translate('quote_select.clear')}
         </Button>
       </Box>
       {!matched && (
         <Typography variant="body2" color="error" sx={{ mb: 1 }} role="status">
-          The OrigWords text is not found in this verse.
+          {translate('quote_select.not_found', { column: quoteColumn })}
         </Typography>
       )}
       <Box
@@ -178,9 +180,11 @@ QuoteSelectionArea.propTypes = {
   onSelectionChange: PropTypes.func.isRequired,
   /** true for Hebrew */
   isRtl: PropTypes.bool,
-  /** false if the current OrigWords text is not in the verse */
+  /** false if the current quote text is not in the verse */
   matched: PropTypes.bool,
   fontSize: PropTypes.string,
   /** optional: shows each word's lexicon entry on hover (see useLexicon) */
   getLexiconData: PropTypes.func,
+  /** name of the quote column (OrigWords for tWL, Quote for tN), used in messages */
+  quoteColumn: PropTypes.string,
 }

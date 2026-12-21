@@ -14,7 +14,8 @@ const CHECK_DELAY = 400 // ms after the last change, so we don't look up every k
  * @param {string} [config.ref] - branch or tag of the tW repo
  * @param {string} [config.token] - DCS token, for private repos
  * @param {boolean} [enabled=true]
- * @return {{ status: 'empty'|'invalid'|'checking'|'found'|'missing'|'unknown', message?: string }}
+ * @return {{ status: 'empty'|'invalid'|'checking'|'found'|'missing'|'unknown', messages?: object[] }}
+ *   messages are { key, params } for translate(); see CheckMessage in twLinkHelpers
  */
 export default function useTwLinkCheck(twLink, config = {}, enabled = true) {
   const {
@@ -69,12 +70,17 @@ export default function useTwLinkCheck(twLink, config = {}, enabled = true) {
   if (lookup.status === 'missing') {
     return {
       status: 'missing',
-      message: `No translationWords article "${parsed.category}/${parsed.article}" in ${repo}${ref ? ` (${ref})` : ''}`,
+      messages: [{
+        key: ref ? 'check.twlink_missing_ref' : 'check.twlink_missing',
+        params: {
+          article: `${parsed.category}/${parsed.article}`, repo, ref,
+        },
+      }],
     }
   }
 
   if (lookup.status === 'unknown') {
-    return { status: 'unknown', message: `Could not check for the article in ${repo}` }
+    return { status: 'unknown', messages: [{ key: 'check.twlink_unknown', params: { repo } }] }
   }
 
   return { status: lookup.status }

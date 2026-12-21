@@ -2,6 +2,17 @@ import React from 'react'
 import PropTypes from 'prop-types'
 import { Box } from '@mui/material'
 import { checkOrigQuote } from '@utils/origQuoteHelpers'
+import { translate } from '@utils/lexiconHelpers'
+
+/**
+ * translate the messages of a check, which are { key, params } (see CheckMessage
+ * in twLinkHelpers), into one line of text
+ * @param {object[]} messages
+ * @return {string}
+ */
+export function translateCheckMessages(messages) {
+  return (messages || []).map(({ key, params }) => translate(key, params)).join('; ')
+}
 
 /**
  * Text shown under a form field with the result of a check, such as
@@ -10,9 +21,10 @@ import { checkOrigQuote } from '@utils/origQuoteHelpers'
  * Inline elements only, since form helper text is rendered inside a <p>.
  */
 export default function FieldCheckText({ check }) {
-  const { status, message } = check || {}
+  const { status, messages } = check || {}
+  const message = translateCheckMessages(messages)
 
-  if (status === 'invalid' || status === 'missing') {
+  if ((status === 'invalid' || status === 'missing') && message) {
     return (
       <Box component="span" role="status" sx={{ color: 'warning.dark' }}>
         ⚠ {message}
@@ -28,10 +40,13 @@ export default function FieldCheckText({ check }) {
 }
 
 FieldCheckText.propTypes = {
-  /** { status, message }: 'invalid' and 'missing' are warnings, 'unknown' a note */
+  /** { status, messages }: 'invalid' and 'missing' are warnings, 'unknown' a note */
   check: PropTypes.shape({
     status: PropTypes.string,
-    message: PropTypes.string,
+    messages: PropTypes.arrayOf(PropTypes.shape({
+      key: PropTypes.string.isRequired,
+      params: PropTypes.object,
+    })),
   }),
 }
 

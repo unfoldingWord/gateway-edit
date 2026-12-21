@@ -6,6 +6,7 @@ import {
   selectionToQuote,
   verseObjectsToSegments,
 } from '@utils/origQuoteHelpers'
+import { translate } from '@utils/lexiconHelpers'
 import QuoteSelectionArea from './QuoteSelectionArea'
 
 const DEFAULT_SIZE = { width: 520 }
@@ -19,7 +20,8 @@ const DEFAULT_SIZE = { width: 520 }
 export default function QuoteSelectionDialog({
   open,
   onClose,
-  title = 'Select Original Words',
+  title,
+  quoteColumn = 'OrigWords',
   verseObjects,
   originalLanguageId,
   origWords = '',
@@ -53,7 +55,7 @@ export default function QuoteSelectionDialog({
 
   return (
     <ModelessDialog
-      title={title}
+      title={title || translate('quote_select.title')}
       open={open}
       onClose={onClose}
       initialPosition={initialPosition}
@@ -69,6 +71,7 @@ export default function QuoteSelectionDialog({
         matched={matched}
         fontSize={originalLanguageId === 'hbo' ? '1.6rem' : '1.25rem'}
         getLexiconData={getLexiconData}
+        quoteColumn={quoteColumn}
       />
     </ModelessDialog>
   )
@@ -78,6 +81,8 @@ QuoteSelectionDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
   title: PropTypes.string,
+  /** name of the quote column (OrigWords for tWL, Quote for tN), used in messages */
+  quoteColumn: PropTypes.string,
   /** verseObjects of the original-language verse (or joined verses for a span) */
   verseObjects: PropTypes.array,
   /** 'hbo' or 'el-x-koine' */

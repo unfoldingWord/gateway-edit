@@ -12,6 +12,22 @@ import {
   toggleWord,
   verseObjectsToSegments,
 } from '../origQuoteHelpers'
+import translations from '../../common/translation.json'
+
+/**
+ * render check messages ({ key, params }) to English, as translate() would;
+ * throws if a key is missing from translation.json
+ */
+function render(check) {
+  return (check.messages || []).map(({ key, params = {} }) => {
+    if (!translations[key]) {
+      throw new Error(`missing translation for ${key}`)
+    }
+    return Object.entries(params)
+      .reduce((text, [name, value]) => text.split(`{{${name}}}`).join(String(value)), translations[key])
+  }).join('; ')
+}
+
 
 // 1 John 1:1 (UGNT)
 const GREEK = 'ὃ ἦν ἀπ’ ἀρχῆς, ὃ ἀκηκόαμεν, ὃ ἑωράκαμεν τοῖς ὀφθαλμοῖς ἡμῶν, ὃ ἐθεασάμεθα, καὶ αἱ χεῖρες ἡμῶν ἐψηλάφησαν, περὶ τοῦ λόγου τῆς ζωῆς—'
@@ -299,38 +315,50 @@ describe('checkOrigQuote', () => {
   })
 
   it('requires both values', () => {
-    expect(checkOrigQuote('', '1', greekSegments).origWords.message).toEqual('OrigWords is required')
-    expect(checkOrigQuote('ὃ', '', greekSegments).occurrence.message).toEqual('Occurrence is required')
+    expect(render(checkOrigQuote('', '1', greekSegments).origWords)).toEqual('OrigWords is required')
+    expect(render(checkOrigQuote('ὃ', '', greekSegments).occurrence)).toEqual('Occurrence is required')
   })
 
   it('warns about extra spaces in OrigWords', () => {
-    expect(checkOrigQuote(' ἀκηκόαμεν', '1', greekSegments).origWords.message).toEqual('OrigWords has extra spaces')
-    expect(checkOrigQuote('ἀπ’  ἀρχῆς', '1', greekSegments).origWords.message).toEqual('OrigWords has extra spaces')
+    expect(render(checkOrigQuote(' ἀκηκόαμεν', '1', greekSegments).origWords)).toEqual('OrigWords has extra spaces')
+    expect(render(checkOrigQuote('ἀπ’  ἀρχῆς', '1', greekSegments).origWords)).toEqual('OrigWords has extra spaces')
   })
 
   it('wants a whole number of 1 or more for Occurrence', () => {
     ['0', '-1', '1.5', 'one', '2a'].forEach(occurrence => {
-      expect(checkOrigQuote('ὃ', occurrence, greekSegments).occurrence.message)
+      expect(render(checkOrigQuote('ὃ', occurrence, greekSegments).occurrence))
         .toEqual('Occurrence should be a whole number, 1 or more')
     })
     expect(checkOrigQuote('ὃ', 2, greekSegments).occurrence).toEqual(ok)
   })
 
   it('warns when OrigWords or a part of it is not in the verse', () => {
-    expect(checkOrigQuote('λόγος', '1', greekSegments).origWords.message).toEqual('OrigWords is not in this verse')
-    expect(checkOrigQuote('ἀκηκόαμεν & λόγος', '1', greekSegments).origWords.message)
+    expect(render(checkOrigQuote('λόγος', '1', greekSegments).origWords)).toEqual('OrigWords is not in this verse')
+    expect(render(checkOrigQuote('ἀκηκόαμεν & λόγος', '1', greekSegments).origWords))
       .toEqual('A part of OrigWords is not in this verse')
   })
 
   it('warns when the occurrence is more than the verse has', () => {
-    expect(checkOrigQuote('ὃ', '5', greekSegments).occurrence.message)
+    expect(render(checkOrigQuote('ὃ', '5', greekSegments).occurrence))
       .toEqual('This verse has only 4 occurrences of OrigWords')
-    expect(checkOrigQuote('ἀκηκόαμεν', '2', greekSegments).occurrence.message)
+    expect(render(checkOrigQuote('ἀκηκόαμεν', '2', greekSegments).occurrence))
       .toEqual('This verse has only 1 occurrence of OrigWords')
   })
 
+  it('names the first part when a gapped quote has too few occurrences', () => {
+    expect(render(checkOrigQuote('ἀκηκόαμεν & ἀρχῆς', '2', greekSegments).occurrence))
+      .toEqual('This verse has only 1 occurrence of the first part of OrigWords')
+    expect(render(checkOrigQuote('ὃ & ἀρχῆς', '5', greekSegments).occurrence))
+      .toEqual('This verse has only 4 occurrences of the first part of OrigWords')
+  })
+
+  it('uses the given column name in the messages, e.g. Quote for tN', () => {
+    expect(render(checkOrigQuote('', '1', greekSegments, 'Quote').origWords)).toEqual('Quote is required')
+    expect(render(checkOrigQuote('λόγος', '1', greekSegments, 'Quote').origWords)).toEqual('Quote is not in this verse')
+  })
+
   it('warns when the parts of a gapped quote are out of order', () => {
-    expect(checkOrigQuote('ἀκηκόαμεν & ἀπ’ ἀρχῆς', '1', greekSegments).origWords.message)
+    expect(render(checkOrigQuote('ἀκηκόαμεν & ἀπ’ ἀρχῆς', '1', greekSegments).origWords))
       .toEqual('The parts of OrigWords are not in this order in the verse')
   })
 

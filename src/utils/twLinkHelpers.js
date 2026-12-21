@@ -3,6 +3,13 @@
 export const TW_LINK_EXAMPLE = 'rc://*/tw/dict/bible/kt/god'
 export const TW_CATEGORIES = ['kt', 'names', 'other']
 
+/**
+ * A check message for the UI to translate: `translate(key, params)`, with keys in
+ * src/common/translation.json. Checks return these instead of text so this file
+ * has no dependency on the localization code.
+ * @typedef {{ key: string, params?: object }} CheckMessage
+ */
+
 // rc://<language or *>/tw/dict/bible/<category>/<article>
 const TW_LINK_PATTERN = /^rc:\/\/([^/\s]+)\/tw\/dict\/bible\/([^/\s]+)\/([^/\s]+)$/
 
@@ -11,7 +18,7 @@ const TW_LINK_PATTERN = /^rc:\/\/([^/\s]+)\/tw\/dict\/bible\/([^/\s]+)\/([^/\s]+
  * @param {string} twLink
  * @return {{
  *   status: 'empty'|'invalid'|'valid',
- *   message?: string,
+ *   messages?: CheckMessage[],
  *   languageId?: string,
  *   category?: string,
  *   article?: string,
@@ -30,7 +37,7 @@ export function parseTwLink(twLink) {
   if (!match) {
     return {
       status: 'invalid',
-      message: `TWLink should look like ${TW_LINK_EXAMPLE}`,
+      messages: [{ key: 'check.twlink_format', params: { example: TW_LINK_EXAMPLE } }],
     }
   }
 
@@ -39,7 +46,7 @@ export function parseTwLink(twLink) {
   if (!TW_CATEGORIES.includes(category)) {
     return {
       status: 'invalid',
-      message: `TWLink category "${category}" should be one of ${TW_CATEGORIES.join(', ')}`,
+      messages: [{ key: 'check.twlink_category', params: { category, categories: TW_CATEGORIES.join(', ') } }],
     }
   }
 
@@ -136,7 +143,7 @@ export function splitTags(tags) {
  * other links have no tags.
  * @param {string} tags
  * @param {string} twLink
- * @return {{ status: 'empty'|'ok'|'invalid', message?: string }} message lists every problem found
+ * @return {{ status: 'empty'|'ok'|'invalid', messages?: CheckMessage[] }} one message for each problem found
  */
 export function checkTags(tags, twLink) {
   const tagList = splitTags(tags)
@@ -144,26 +151,29 @@ export function checkTags(tags, twLink) {
 
   const unknown = tagList.filter(tag => !TWL_TAGS.includes(tag))
   if (unknown.length) {
-    problems.push(`Unknown tag${unknown.length > 1 ? 's' : ''} ${unknown.map(tag => `"${tag}"`).join(', ')}; use ${TWL_TAGS.join(' or ')}`)
+    problems.push({
+      key: unknown.length > 1 ? 'check.tags_unknown_many' : 'check.tags_unknown_one',
+      params: { tags: unknown.map(tag => `"${tag}"`).join(', ') },
+    })
   }
 
   const duplicates = tagList.filter((tag, index) => tagList.indexOf(tag) !== index)
   if (duplicates.length) {
-    problems.push(`"${duplicates[0]}" is listed more than once`)
+    problems.push({ key: 'check.tags_duplicate', params: { tag: duplicates[0] } })
   }
 
   const { status, category } = parseTwLink(twLink)
   if (status === 'valid') {
     const expectedTag = TAG_FOR_CATEGORY[category]
     if (expectedTag && !tagList.includes(expectedTag)) {
-      problems.push(`${category} links are tagged "${expectedTag}"`)
+      problems.push({ key: 'check.tags_expected', params: { category, tag: expectedTag } })
     } else if (!expectedTag && tagList.length) {
-      problems.push(`${category} links usually have no tags`)
+      problems.push({ key: 'check.tags_none_expected', params: { category } })
     }
   }
 
   if (problems.length) {
-    return { status: 'invalid', message: problems.join('. ') }
+    return { status: 'invalid', messages: problems }
   }
   return { status: tagList.length ? 'ok' : 'empty' }
 }

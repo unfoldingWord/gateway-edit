@@ -5,6 +5,22 @@ import {
   parseTwLink,
   splitTags,
 } from '../twLinkHelpers'
+import translations from '../../common/translation.json'
+
+/**
+ * render check messages ({ key, params }) to English, as translate() would;
+ * throws if a key is missing from translation.json
+ */
+function render(check) {
+  return (check.messages || []).map(({ key, params = {} }) => {
+    if (!translations[key]) {
+      throw new Error(`missing translation for ${key}`)
+    }
+    return Object.entries(params)
+      .reduce((text, [name, value]) => text.split(`{{${name}}}`).join(String(value)), translations[key])
+  }).join('; ')
+}
+
 
 describe('parseTwLink', () => {
   it('parses a valid link', () => {
@@ -40,14 +56,14 @@ describe('parseTwLink', () => {
     ].forEach(link => {
       const result = parseTwLink(link)
       expect(result.status).toEqual('invalid')
-      expect(result.message).toMatch(/should look like/)
+      expect(render(result)).toMatch(/should look like/)
     })
   })
 
   it('rejects unknown categories', () => {
     const result = parseTwLink('rc://*/tw/dict/bible/people/paul')
     expect(result.status).toEqual('invalid')
-    expect(result.message).toMatch(/kt, names, other/)
+    expect(render(result)).toMatch(/kt, names, other/)
   })
 })
 
@@ -121,23 +137,27 @@ describe('checkTags', () => {
   it('warns about unknown tags, such as the typo names', () => {
     const result = checkTags('names', NAMES)
     expect(result.status).toEqual('invalid')
-    expect(result.message).toMatch(/Unknown tag "names"; use keyterm or name/)
+    expect(render(result)).toMatch(/Unknown tag "names"; use keyterm or name/)
+  })
+
+  it('lists several unknown tags in one message', () => {
+    expect(render(checkTags('foo; bar', ''))).toEqual('Unknown tags "foo", "bar"; use keyterm or name')
   })
 
   it('warns about a tag listed twice', () => {
-    expect(checkTags('name; name', NAMES).message).toMatch(/"name" is listed more than once/)
+    expect(render(checkTags('name; name', NAMES))).toMatch(/"name" is listed more than once/)
   })
 
   it('warns when the tags do not fit the TWLink category', () => {
-    expect(checkTags('', KT).message).toMatch(/kt links are tagged "keyterm"/)
-    expect(checkTags('keyterm', NAMES).message).toMatch(/names links are tagged "name"/)
-    expect(checkTags('keyterm', OTHER).message).toMatch(/other links usually have no tags/)
+    expect(render(checkTags('', KT))).toMatch(/kt links are tagged "keyterm"/)
+    expect(render(checkTags('keyterm', NAMES))).toMatch(/names links are tagged "name"/)
+    expect(render(checkTags('keyterm', OTHER))).toMatch(/other links usually have no tags/)
   })
 
   it('lists every problem', () => {
     const result = checkTags('nmae', KT)
-    expect(result.message).toMatch(/Unknown tag "nmae"/)
-    expect(result.message).toMatch(/kt links are tagged "keyterm"/)
+    expect(render(result)).toMatch(/Unknown tag "nmae"/)
+    expect(render(result)).toMatch(/kt links are tagged "keyterm"/)
   })
 
   it('checks the tags alone when the TWLink is empty or malformed', () => {

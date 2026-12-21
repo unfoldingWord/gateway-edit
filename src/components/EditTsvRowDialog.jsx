@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import PropTypes from 'prop-types'
-import { Button, IconButton, Tooltip } from '@mui/material'
-import { RxLink2 as SelectWordsIcon } from 'react-icons/rx'
+import { Button } from '@mui/material'
 import { AddRowForm, ModelessDialog } from 'scripture-tsv'
-import { QuoteSelectionDialog } from '@components/OrigQuoteSelector'
+import { QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
 import FieldCheckText, { getOrigQuoteHelperTexts } from '@components/FieldCheckText'
 import { checkTags } from '@utils/twLinkHelpers'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
+import { translate } from '@utils/lexiconHelpers'
 
 // columns that identify the row and are not edited here
 const READ_ONLY_COLUMNS = ['Reference', 'ID']
@@ -33,7 +33,7 @@ function getEditableValues(row) {
 export default function EditTsvRowDialog({
   open,
   row,
-  title = 'Edit Row',
+  title,
   onClose,
   onSave,
   columnsFilterOptions = {},
@@ -72,19 +72,11 @@ export default function EditTsvRowDialog({
   const fieldAdornments = canSelectOrigWords
     ? {
       OrigWords: (
-        <Tooltip title={isOrigVerseLoaded ? 'Select from the original-language verse' : 'The original-language verse is not loaded (still loading, or no verse here)'}>
-          {/* span so the tooltip works while the button is disabled */}
-          <span>
-            <IconButton
-              aria-label="select original words"
-              onClick={() => setIsQuoteSelectorOpen(true)}
-              disabled={!isOrigVerseLoaded}
-              color={isQuoteSelectorOpen ? 'primary' : 'default'}
-            >
-              <SelectWordsIcon />
-            </IconButton>
-          </span>
-        </Tooltip>
+        <SelectWordsButton
+          isVerseLoaded={isOrigVerseLoaded}
+          isSelectorOpen={isQuoteSelectorOpen}
+          onClick={() => setIsQuoteSelectorOpen(true)}
+        />
       ),
     }
     : undefined
@@ -98,7 +90,7 @@ export default function EditTsvRowDialog({
   return (
     <>
       <ModelessDialog
-        title={title}
+        title={title || translate('edit_row.title')}
         open={open}
         onClose={onClose}
         initialPosition={initialPosition}
@@ -107,8 +99,8 @@ export default function EditTsvRowDialog({
         idPrefix="edit-tsv-dialog"
         actions={(
           <>
-            <Button onClick={onClose} color="error">Cancel</Button>
-            <Button onClick={() => onSave(values)} color="primary" disabled={!isChanged}>Save</Button>
+            <Button onClick={onClose} color="error">{translate('cancel')}</Button>
+            <Button onClick={() => onSave(values)} color="primary" disabled={!isChanged}>{translate('save')}</Button>
           </>
         )}
       >

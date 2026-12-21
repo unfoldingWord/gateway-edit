@@ -7,7 +7,6 @@ import React, {
 } from 'react'
 import PropTypes from 'prop-types'
 import { IconButton, Tooltip } from '@mui/material'
-import { RxLink2 as SelectWordsIcon } from 'react-icons/rx'
 import { EditOutlined as EditIcon } from '@mui/icons-material'
 import {
   Card,
@@ -48,12 +47,13 @@ import {
 import generateEditFilePath from '@utils/generateEditFilePath'
 import getSha from '@utils/getSha'
 import { StoreContext } from '@context/StoreContext'
-import { QuoteSelectionDialog } from '@components/OrigQuoteSelector'
+import { QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
 import EditTsvRowDialog from '@components/EditTsvRowDialog'
 import FieldCheckText, { getOrigQuoteHelperTexts } from '@components/FieldCheckText'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
 import { checkTags } from '@utils/twLinkHelpers'
-import { checkOrigQuote, verseObjectsToSegments } from '@utils/origQuoteHelpers'
+import { verseObjectsToSegments } from '@utils/origQuoteHelpers'
+import { translate } from '@utils/lexiconHelpers'
 import { delay } from '../utils/resources'
 
 export default function ResourceCard({
@@ -789,22 +789,15 @@ export default function ResourceCard({
     })
     : items
 
+  const quoteSelectorTitle = `${translate('quote_select.title')} - ${bookId?.toUpperCase()} ${chapter}:${verse}`
   const fieldAdornments = canSelectOrigWords
     ? {
       [quoteColumn]: (
-        <Tooltip title={isOrigVerseLoaded ? 'Select from the original-language verse' : 'The original-language verse is not loaded (still loading, or no verse here)'}>
-          {/* span so the tooltip works while the button is disabled */}
-          <span>
-            <IconButton
-              aria-label="select original words"
-              onClick={() => setIsQuoteSelectorOpen(true)}
-              disabled={!isOrigVerseLoaded}
-              color={isQuoteSelectorOpen ? 'primary' : 'default'}
-            >
-              <SelectWordsIcon />
-            </IconButton>
-          </span>
-        </Tooltip>
+        <SelectWordsButton
+          isVerseLoaded={isOrigVerseLoaded}
+          isSelectorOpen={isQuoteSelectorOpen}
+          onClick={() => setIsQuoteSelectorOpen(true)}
+        />
       ),
     }
     : undefined
@@ -877,7 +870,8 @@ export default function ResourceCard({
           <QuoteSelectionDialog
             open={isQuoteSelectorOpen && isOrigVerseLoaded}
             onClose={() => setIsQuoteSelectorOpen(false)}
-            title={`Select Original Words - ${bookId?.toUpperCase()} ${chapter}:${verse}`}
+            title={quoteSelectorTitle}
+            quoteColumn={quoteColumn}
             verseObjects={origVerseObjects}
             originalLanguageId={originalLanguageId}
             origWords={newRow[quoteColumn]}
@@ -893,7 +887,7 @@ export default function ResourceCard({
           <EditTsvRowDialog
             open={!!editRow}
             row={editRow}
-            title={`Edit Row - ${bookId?.toUpperCase()} ${editRow?.Reference || `${chapter}:${verse}`}${editRow?.ID ? ` (${editRow.ID})` : ''}`}
+            title={`${translate('edit_row.title')} - ${bookId?.toUpperCase()} ${editRow?.Reference || `${chapter}:${verse}`}${editRow?.ID ? ` (${editRow.ID})` : ''}`}
             onClose={() => setEditRowIndex(null)}
             onSave={saveEditedRow}
             columnsFilterOptions={columnsFilterOptions}
@@ -903,7 +897,7 @@ export default function ResourceCard({
             origVerseObjects={origVerseObjects}
             originalLanguageId={originalLanguageId}
             getLexiconData={getLexiconData}
-            quoteSelectorTitle={`Select Original Words - ${bookId?.toUpperCase()} ${chapter}:${verse}`}
+            quoteSelectorTitle={quoteSelectorTitle}
             quoteSelectorPosition={quoteSelectorBounds ? { x: quoteSelectorBounds.x, y: quoteSelectorBounds.y } : undefined}
             quoteSelectorSize={quoteSelectorBounds ? { width: quoteSelectorBounds.width, height: quoteSelectorBounds.height } : undefined}
             onQuoteSelectorBoundsChange={setQuoteSelectorBounds}
@@ -929,10 +923,10 @@ export default function ResourceCard({
       {getRowAddButton(rowIndex)}
       {DeleteTsvButton}
       {canEditRows && (
-        <Tooltip title="Edit this row">
+        <Tooltip title={translate('edit_row.button_hint')}>
           <span>
             <IconButton
-              aria-label="edit this row"
+              aria-label={translate('edit_row.button_hint')}
               onClick={(event) => {
                 event.stopPropagation() // the row's own click handler would toggle its selection
                 openEditRowDialog(rowIndex)
