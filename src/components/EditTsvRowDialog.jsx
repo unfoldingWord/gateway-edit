@@ -6,6 +6,7 @@ import { QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSe
 import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts } from '@components/FieldCheckText'
 import { checkTags } from '@utils/twLinkHelpers'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
+import usePrefillGlQuote from '@hooks/usePrefillGlQuote'
 import { translate } from '@utils/lexiconHelpers'
 import { verseObjectsToSegments } from '@utils/origQuoteHelpers'
 
@@ -56,6 +57,7 @@ export default function EditTsvRowDialog({
   quoteColumn = 'OrigWords',
   glQuoteHistory,
   reference,
+  initialGlQuote = '',
 }) {
   const [values, setValues] = useState({})
   const [isQuoteSelectorOpen, setIsQuoteSelectorOpen] = useState(false)
@@ -74,13 +76,18 @@ export default function EditTsvRowDialog({
 
   const verseSegments = useMemo(() => verseObjectsToSegments(origVerseObjects), [origVerseObjects])
 
-  /** opens the quote selector, starting the GL Quote with the literal-bible text aligned to the quote */
-  const openQuoteSelector = () => {
-    if (!glQuote.trim() && glQuoteHistory) {
-      setGlQuote(glQuoteHistory.getGlQuote(values[quoteColumn], values.Occurrence, verseSegments, reference))
-    }
-    setIsQuoteSelectorOpen(true)
-  }
+  // when the dialog opens, start the GL Quote with initialGlQuote (tWL: the GL Quote the list shows),
+  // or else the literal-bible text aligned to the row's quote (read from the row itself: the form values
+  // are set after this render); tried again until the literal bible has loaded, unless the user changes it
+  const onGlQuoteChange = usePrefillGlQuote({
+    open: open && !!glQuoteHistory && quoteColumn in (row || {}),
+    resetKey: row?.ID,
+    glQuote,
+    setGlQuote,
+    getCandidate: () => initialGlQuote ||
+      glQuoteHistory?.getGlQuote(row?.[quoteColumn], row?.Occurrence, verseSegments, reference),
+  })
+  const openQuoteSelector = () => setIsQuoteSelectorOpen(true)
 
   const save = () => {
     if (glQuoteHistory && glQuote.trim()) {
@@ -170,7 +177,7 @@ export default function EditTsvRowDialog({
           onBoundsChange={onQuoteSelectorBoundsChange}
           getLexiconData={getLexiconData}
           glQuote={glQuote}
-          onGlQuoteChange={glQuoteHistory ? setGlQuote : undefined}
+          onGlQuoteChange={glQuoteHistory ? onGlQuoteChange : undefined}
           getSuggestions={glQuoteHistory
             ? (quote, segments) => glQuoteHistory.getSuggestions(quote, segments, reference)
             : undefined}
@@ -213,4 +220,7 @@ EditTsvRowDialog.propTypes = {
   glQuoteHistory: PropTypes.object,
   /** the row's Reference, e.g. 1:3, for the literal-bible verse */
   reference: PropTypes.string,
+  /** GL Quote to start with (tWL: the GL Quote the list shows for the row); without it, the
+   * literal-bible text aligned to the row's quote is used */
+  initialGlQuote: PropTypes.string,
 }

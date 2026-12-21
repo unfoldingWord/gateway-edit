@@ -195,7 +195,13 @@ Implemented; unit tested; not yet tried in the browser.
   - UI:
     - `OrigQuoteSelector/GlQuoteSuggestions.jsx` has the GL Quote field, the Refresh Suggestions button (disabled when the field is empty or the history is still loading, with a tooltip saying why), and the list with confidence bars, APPLY buttons, hover preview and an out-of-date note.
     - `QuoteSelectionDialog` holds the suggestions. Refresh replaces the selection with the top one.
-    - `ResourceCard` (Add Row) and `EditTsvRowDialog` keep the GL Quote, prefill it when the selector opens, and save the selection when the row is added or saved.
+    - `ResourceCard` (Add Row) and `EditTsvRowDialog` keep the GL Quote and save the selection when the row is added or saved.
+    - **Prefill:** when the Add Row or Edit Row dialog opens, the GL Quote is filled in (`usePrefillGlQuote`).
+      - **tWL:** the GL Quote the list shows for the row comes first, passed in as the initial value. For Add Row that is the row Add was clicked on (`addRowInitialGlQuote`); for Edit Row it is the edited row (`initialGlQuote` prop).
+      - **Otherwise:** the literal-bible text aligned to the row's quote is used. This is always the case for tN.
+      - It keeps trying on each render until there is a value (the literal book may still be loading), and stops once the user changes the field, so what they type or clear is never overwritten.
+      - The edit dialog reads the quote from the `row` prop, because the form values are set after the first render and would still hold the previous row.
+      - Tests in `src/hooks/__tests__/usePrefillGlQuote.spec.js`, with jsdom.
   - Tests: `glQuoteSuggester.spec.js` (13) and `glQuoteHistory.spec.js` (7).
 - **Not done yet:**
   - A way to see and clear the saved history in the UI (`clearHistory` exists, but no button).

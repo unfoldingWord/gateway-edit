@@ -51,6 +51,7 @@ import { QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSe
 import EditTsvRowDialog from '@components/EditTsvRowDialog'
 import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts } from '@components/FieldCheckText'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
+import usePrefillGlQuote from '@hooks/usePrefillGlQuote'
 import { checkTags } from '@utils/twLinkHelpers'
 import { verseObjectsToSegments } from '@utils/origQuoteHelpers'
 import { translate } from '@utils/lexiconHelpers'
@@ -698,6 +699,8 @@ export default function ResourceCard({
   const [isQuoteSelectorOpen, setIsQuoteSelectorOpen] = useState(false)
   // GL Quote typed in the selector, for suggestions; saved with the row as a selection the user made
   const [addRowGlQuote, setAddRowGlQuote] = useState('')
+  // tWL: the GL Quote the list shows for the row Add was clicked on, to start the new row's GL Quote with
+  const [addRowInitialGlQuote, setAddRowInitialGlQuote] = useState('')
   const quoteSelectorBoundsState = useState(null)
   const [quoteSelectorBounds, setQuoteSelectorBounds] =
     useUserLocalStorage?.('quoteSelectionDialogBounds', null) || quoteSelectorBoundsState
@@ -863,12 +866,17 @@ export default function ResourceCard({
 
   // GL quote suggestions: the row's own verse, and its literal-bible text to start the GL Quote with
   const addRowReference = newRow?.Reference || `${chapter}:${verse}`
-  const openQuoteSelector = () => {
-    if (!addRowGlQuote.trim() && glQuoteHistory) {
-      setAddRowGlQuote(glQuoteHistory.getGlQuote(newRow?.[quoteColumn], newRow?.Occurrence, quoteSegments, addRowReference))
-    }
-    setIsQuoteSelectorOpen(true)
-  }
+  // when the add row dialog opens, start the GL Quote with the GL Quote of the row Add was clicked on
+  // (tWL list), or else the literal-bible text aligned to the row's quote (tried again until the
+  // literal bible has loaded, unless the user changes it)
+  const onAddRowGlQuoteChange = usePrefillGlQuote({
+    open: !!isAddRowDialogOpen && canSelectOrigWords,
+    glQuote: addRowGlQuote,
+    setGlQuote: setAddRowGlQuote,
+    getCandidate: () => addRowInitialGlQuote ||
+      glQuoteHistory?.getGlQuote(newRow?.[quoteColumn], newRow?.Occurrence, quoteSegments, addRowReference),
+  })
+  const openQuoteSelector = () => setIsQuoteSelectorOpen(true)
   const getAddRowSuggestions = glQuoteHistory
     ? (glQuote, segments) => glQuoteHistory.getSuggestions(glQuote, segments, addRowReference)
     : undefined
@@ -924,11 +932,23 @@ export default function ResourceCard({
   // A new row starts as a copy of the row Add was clicked on (the current row for
   // the toolbar button). getTsvRow includes unsaved edits to that row.
   const AddTsvButton = isResourceTsv
-    ? <AddRowButton onClick={() => openAddRowDialog(getTsvRow(itemIndex))} />
+    ? (
+      <AddRowButton onClick={() => {
+        setAddRowInitialGlQuote(listItems?.[itemIndex]?.glQuote || '')
+        openAddRowDialog(getTsvRow(itemIndex))
+      }}
+      />
+    )
     : null
 
   const getRowAddButton = (rowIndex) => isResourceTsv
-    ? <AddRowButton onClick={() => openAddRowDialog(getTsvRow(rowIndex) || rowIndex)} />
+    ? (
+      <AddRowButton onClick={() => {
+        setAddRowInitialGlQuote(listItems?.[rowIndex]?.glQuote || '')
+        openAddRowDialog(getTsvRow(rowIndex) || rowIndex)
+      }}
+      />
+    )
     : null
 
   const DeleteTsvButton = isResourceTsv
@@ -963,7 +983,7 @@ export default function ResourceCard({
             onBoundsChange={setQuoteSelectorBounds}
             getLexiconData={getLexiconData}
             glQuote={addRowGlQuote}
-            onGlQuoteChange={glQuoteHistory ? setAddRowGlQuote : undefined}
+            onGlQuoteChange={glQuoteHistory ? onAddRowGlQuoteChange : undefined}
             getSuggestions={getAddRowSuggestions}
             suggestionsStatus={glQuoteHistory?.status}
           />
@@ -993,6 +1013,9 @@ export default function ResourceCard({
             origSegments={isTn ? editRowSegments : origSegments}
             glQuoteHistory={glQuoteHistory}
             reference={editRow?.Reference || `${chapter}:${verse}`}
+            initialGlQuote={(isTwl && editRowIndex !== null && listItems?.[editRowIndex]?.ID === editRow?.ID)
+              ? listItems[editRowIndex]?.glQuote || ''
+              : ''}
           />
         )}
         <DeleteRowDialog

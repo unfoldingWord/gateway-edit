@@ -5620,9 +5620,9 @@ enhanced-resolve@^4.0.0:
     memory-fs "^0.5.0"
     tapable "^1.0.0"
 
-"enhanced-word-aligner-rcl@file:../enhanced-word-aligner-rcl/enhanced-word-aligner-rcl-v2.0.3-beta.1.tgz":
-  version "2.0.3-beta.1"
-  resolved "file:../enhanced-word-aligner-rcl/enhanced-word-aligner-rcl-v2.0.3-beta.1.tgz#beebc72204e91ab0de51ac501e3fdc4f0b735917"
+"enhanced-word-aligner-rcl@file:../enhanced-word-aligner-rcl/enhanced-word-aligner-rcl-v2.0.3-beta.2.tgz":
+  version "2.0.3-beta.2"
+  resolved "file:../enhanced-word-aligner-rcl/enhanced-word-aligner-rcl-v2.0.3-beta.2.tgz#371bf9c2ebf4e81be02ce7e7ab4f1a6dd60bf9fa"
   dependencies:
     "@mui/icons-material" "6.5.0"
     "@mui/material" "6.5.0"
