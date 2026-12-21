@@ -61,6 +61,7 @@ import {
 import NetworkErrorPopup from '@components/NetworkErrorPopUp'
 import WordAlignerDialog from '@components/WordAlignerDialog'
 import useLexicon from '@hooks/useLexicon'
+import useGlQuoteHistory from '@hooks/useGlQuoteHistory'
 import useWindowDimensions from '@hooks/useWindowDimensions'
 import { translate } from '@utils/lexiconHelpers'
 import { getBuildId } from '@utils/build'
@@ -577,6 +578,20 @@ function WorkspaceContainer() {
     return verseObjectsList.length ? joinVerseObjects(verseObjectsList) : null
   }, [originalScriptureBookObjects, bookId, twlOriginalLanguageId])
 
+  // original-language suggestions for a GL quote in the quote selector (plans/gl-quote-suggestions.md)
+  const glQuoteHistory = useGlQuoteHistory({
+    username: loggedInUser,
+    server,
+    owner,
+    languageId,
+    appRef,
+    bookId,
+    isNewTestament: isNT(bookId),
+    isOrigBookLoaded: !!originalScriptureBookObjects && originalScriptureBookObjects.fetchedBook === bookId,
+    getOrigVerseObjectsForRef,
+    token: authentication?.token?.sha1,
+  })
+
   const commonResourceCardConfigs = {
     appRef,
     authentication,
@@ -791,6 +806,7 @@ function WorkspaceContainer() {
       getOrigVerseObjectsForRef,
       originalLanguageId: twlOriginalLanguageId,
       getLexiconData,
+      glQuoteHistory,
       loggedInUser: loggedInUser,
       authentication: authentication,
       setSavedChanges: setSavedChanges,
@@ -824,6 +840,7 @@ function WorkspaceContainer() {
       origVerseObjects: twlOrigVerseObjects,
       originalLanguageId: twlOriginalLanguageId,
       getLexiconData,
+      glQuoteHistory,
       disableFilters: true,
       disableNavigation: true,
       hideMarkdownToggle: true,

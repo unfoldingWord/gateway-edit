@@ -175,6 +175,52 @@ A small engine modelled on `LookupSuggester`, but keyed the other way:
   - After A's tWL file changes, its pairs are replaced, not added twice.
   - Clearing saved history works.
 
+## Status (2026-12-21)
+Implemented; unit tested; not yet tried in the browser.
+- **enhanced-word-aligner-rcl:** `src/suggester/savedCounts.ts`, packed as `2.0.3-beta.1`, and gateway-edit's `package.json` points at the local `.tgz`.
+  - `loadSavedLookupCounts(groupName, storage?)` reads only, and leaves a saved index of another version alone; `LookupStore.load()` would delete it.
+  - `getLookupGroupName(bibleId, bookId)`.
+  - Exported as `Suggester.*` from the package index, along with `normalizeTarget`, `stem`, `sourceKeys`, `joinKey`, `toVerseTokens`, `toAlignedVerse`, `fromAlignerVerse`, `LookupSuggester` and `LOOKUP_STORE_VERSION`.
+  - Tests in `src/suggester/__tests__/savedCounts.test.ts`; all 91 of the package's tests pass.
+- **gateway-edit:**
+  - `src/utils/glQuoteSuggester.js` is the reverse engine (`GlQuoteSuggester`: `addAlignedVerse`, `addQuotePair`, `addLookupCounts`, `suggest`). It also holds `getVerseAlignments` (reads `\zaln`) and `getAlignedGlQuote` (literal-bible text aligned to some original words, for the prefill and the tWL pairs).
+    - It imports `normalizeTarget`/`sourceKeys` from `enhanced-word-aligner-rcl/dist/suggester/LookupSuggester`, not the package index, so Jest can load them. `jest.config.js` now transforms that folder (`transformIgnorePatterns`).
+  - `src/utils/glQuoteHistory.js`: `GlQuoteHistory` (per-book tWL pairs keyed by SHA, plus the user's selections, per user, GL and testament, in IndexedDB `gl-quote-history`), `makeTwlQuotePairs`, `parseTsv`.
+  - `src/hooks/useGlQuoteHistory.jsx`:
+    - Loads the literal book (`loadGlBible` from translation-helps-rcl).
+    - Saves the book's tWL pairs when its SHA changed (DCS contents API).
+    - Builds the suggester from: the current book's alignments; the aligner's saved counts, where the current book may count twice, as in the aligner; and every saved book's tWL pairs plus the user's selections.
+    - Exposes `status`, `getSuggestions`, `getGlQuote`, `saveSelection` and `clearHistory`.
+    - Called in `WorkspaceContainer` and passed to the tWL and tN cards as `glQuoteHistory`.
+  - UI:
+    - `OrigQuoteSelector/GlQuoteSuggestions.jsx` has the GL Quote field, the Refresh Suggestions button (disabled when the field is empty or the history is still loading, with a tooltip saying why), and the list with confidence bars, APPLY buttons, hover preview and an out-of-date note.
+    - `QuoteSelectionDialog` holds the suggestions. Refresh replaces the selection with the top one.
+    - `ResourceCard` (Add Row) and `EditTsvRowDialog` keep the GL Quote, prefill it when the selector opens, and save the selection when the row is added or saved.
+  - Tests: `glQuoteSuggester.spec.js` (13) and `glQuoteHistory.spec.js` (7).
+- **Not done yet:**
+  - A way to see and clear the saved history in the UI (`clearHistory` exists, but no button).
+  - Choosing a single-verse literal verse for ranges: source A is skipped for range references, which is the same as for tWL pairs.
+  - Browser checks.
+- **Cost on every book open:**
+  - The literal book is downloaded again. The tWL list card loads it too, for its GL quotes, but keeps it inside translation-helps-rcl.
+  - The tWL file is fetched once to check its SHA.
+
+### Measurements (step 6)
+Setup: leave-one-out on real en_twl rows. Each row's GL quote is its ULT-aligned text. The history was built without that row's pair and without its verse's alignments. Script: `scratchpad/measureGlQuote.spec.js`, not in the repo.
+- A = current-verse alignments only.
+- BC = book alignments + tWL pairs, without A.
+- ABC = all three.
+
+| Book | rows | A #1 / top 3 | BC #1 / top 3 | ABC #1 / top 3 |
+|---|---|---|---|---|
+| TIT | 182 | 97.3% / 100% | 23.1% / 29.1% | 97.3% / 100% |
+| MAT | 3100 | 95.0% / 99.9% | 64.4% / 76.1% | 94.8% / 100% |
+| GEN | 5641 | 88.3% / 98.7% | 72.8% / 82.0% | 88.8% / 99.2% |
+
+- **Remaining #1 misses with A** are mostly GL words that occur twice in the verse ("Father" for both ὁ Πατήρ and τῷ Πατρί, "peace" twice). The right one is #2.
+- **BC is weak in a small book (TIT)** because it has little history. The aligner's saved counts from other books, and the tWL pairs of earlier books, are meant to fill that. Not measured yet.
+- **Bug found by measuring:** aligned words were matched on loosened text, so Ἰσαάκ and Ἰσαὰκ collided. They are now matched on exact NFC text, since alignment occurrences are counted on exact text.
+
 ## Open questions (answered)
 1. **Share code with the aligner?** Export `normalizeTarget`, `toVerseTokens`/`toAlignedVerse` and the key helpers (`sourceKeys`) from `enhanced-word-aligner-rcl`, and maybe put the reverse engine there, or keep a copy in gateway-edit? Exporting avoids two copies of the GL normalization (Arabic and Devanagari rules) drifting apart, but needs a release of that package.
   - Answer: export them

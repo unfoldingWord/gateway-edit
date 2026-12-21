@@ -22,6 +22,7 @@ export default function QuoteSelectionArea({
   fontSize = '1.25rem',
   getLexiconData,
   quoteColumn = 'OrigWords',
+  previewSelection,
 }) {
   const [drag, setDrag] = useState(null) // { from, to } word indexes while dragging
   const dragRef = useRef(null)
@@ -60,7 +61,7 @@ export default function QuoteSelectionArea({
     wordIndex <= Math.max(drag.from, drag.to)
 
   const getWordBackground = (wordIndex) => {
-    if (isInDrag(wordIndex)) {
+    if (isInDrag(wordIndex) || previewSelection?.includes(wordIndex)) {
       return PREVIEW_BACKGROUND
     }
     return isSelected(wordIndex) ? SELECTED_BACKGROUND : 'transparent'
@@ -187,4 +188,6 @@ QuoteSelectionArea.propTypes = {
   getLexiconData: PropTypes.func,
   /** name of the quote column (OrigWords for tWL, Quote for tN), used in messages */
   quoteColumn: PropTypes.string,
+  /** word indexes to show as a preview, e.g. while hovering a suggestion */
+  previewSelection: PropTypes.arrayOf(PropTypes.number),
 }

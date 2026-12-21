@@ -4,6 +4,8 @@ module.exports = {
     '^.+\\.(t|j)sx?$': ['@swc/jest'],
   },
   moduleFileExtensions: ['js', 'ts'],
+  // enhanced-word-aligner-rcl's suggester files are ES modules; transform them (src/utils/glQuoteSuggester.js)
+  transformIgnorePatterns: ['/node_modules/(?!enhanced-word-aligner-rcl/dist/suggester/)'],
   coveragePathIgnorePatterns: [
     '/node_modules/',
     '/.yalc/',

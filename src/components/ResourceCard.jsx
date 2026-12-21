@@ -66,6 +66,7 @@ export default function ResourceCard({
   errorMessage = null,
   filePath,
   getLexiconData,
+  glQuoteHistory,
   hideMarkdownToggle,
   id,
   initialFilters = null,
@@ -695,6 +696,8 @@ export default function ResourceCard({
   const quoteVerseObjects = tnRowVerseObjects || origVerseObjects
   const isOrigVerseLoaded = !!quoteVerseObjects?.length
   const [isQuoteSelectorOpen, setIsQuoteSelectorOpen] = useState(false)
+  // GL Quote typed in the selector, for suggestions; saved with the row as a selection the user made
+  const [addRowGlQuote, setAddRowGlQuote] = useState('')
   const quoteSelectorBoundsState = useState(null)
   const [quoteSelectorBounds, setQuoteSelectorBounds] =
     useUserLocalStorage?.('quoteSelectionDialogBounds', null) || quoteSelectorBoundsState
@@ -704,6 +707,7 @@ export default function ResourceCard({
   useEffect(() => {
     if (!isAddRowDialogOpen) {
       setIsQuoteSelectorOpen(false)
+      setAddRowGlQuote('')
     }
   }, [isAddRowDialogOpen])
 
@@ -845,7 +849,7 @@ export default function ResourceCard({
         <SelectWordsButton
           isVerseLoaded={isOrigVerseLoaded}
           isSelectorOpen={isQuoteSelectorOpen}
-          onClick={() => setIsQuoteSelectorOpen(true)}
+          onClick={() => openQuoteSelector()}
         />
       ),
     }
@@ -856,6 +860,24 @@ export default function ResourceCard({
   // tN: warn when Quote/Occurrence don't fit the verse(s) of the row's Reference.
   const origSegments = useMemo(() => verseObjectsToSegments(origVerseObjects), [origVerseObjects])
   const quoteSegments = useMemo(() => verseObjectsToSegments(quoteVerseObjects), [quoteVerseObjects])
+
+  // GL quote suggestions: the row's own verse, and its literal-bible text to start the GL Quote with
+  const addRowReference = newRow?.Reference || `${chapter}:${verse}`
+  const openQuoteSelector = () => {
+    if (!addRowGlQuote.trim() && glQuoteHistory) {
+      setAddRowGlQuote(glQuoteHistory.getGlQuote(newRow?.[quoteColumn], newRow?.Occurrence, quoteSegments, addRowReference))
+    }
+    setIsQuoteSelectorOpen(true)
+  }
+  const getAddRowSuggestions = glQuoteHistory
+    ? (glQuote, segments) => glQuoteHistory.getSuggestions(glQuote, segments, addRowReference)
+    : undefined
+  const submitAddRow = () => {
+    if (glQuoteHistory && addRowGlQuote.trim() && quoteColumn) {
+      glQuoteHistory.saveSelection(addRowGlQuote, newRow?.[quoteColumn], newRow?.Occurrence, quoteVerseObjects)
+    }
+    submitRowEdits()
+  }
   const twArticleConfig = {
     server,
     owner,
@@ -919,7 +941,7 @@ export default function ResourceCard({
         <AddRowDialogModeless
           open={isAddRowDialogOpen}
           onClose={closeAddRowDialog}
-          onSubmit={submitRowEdits}
+          onSubmit={submitAddRow}
           tsvForm={TsvForm}
           initialPosition={addRowDialogBounds ? { x: addRowDialogBounds.x, y: addRowDialogBounds.y } : undefined}
           initialSize={addRowDialogBounds ? { width: addRowDialogBounds.width, height: addRowDialogBounds.height } : undefined}
@@ -940,6 +962,10 @@ export default function ResourceCard({
             initialSize={quoteSelectorBounds ? { width: quoteSelectorBounds.width, height: quoteSelectorBounds.height } : undefined}
             onBoundsChange={setQuoteSelectorBounds}
             getLexiconData={getLexiconData}
+            glQuote={addRowGlQuote}
+            onGlQuoteChange={glQuoteHistory ? setAddRowGlQuote : undefined}
+            getSuggestions={getAddRowSuggestions}
+            suggestionsStatus={glQuoteHistory?.status}
           />
         )}
         {canEditRows && (
@@ -965,6 +991,8 @@ export default function ResourceCard({
             onQuoteSelectorBoundsChange={setQuoteSelectorBounds}
             twArticleConfig={isTwl ? twArticleConfig : undefined}
             origSegments={isTn ? editRowSegments : origSegments}
+            glQuoteHistory={glQuoteHistory}
+            reference={editRow?.Reference || `${chapter}:${verse}`}
           />
         )}
         <DeleteRowDialog
@@ -1130,6 +1158,8 @@ ResourceCard.propTypes = {
   originalLanguageId: PropTypes.string,
   /** tWL and tN: verseObjects of the current original-language verse, used to select OrigWords / Quote */
   origVerseObjects: PropTypes.array,
+  /** tWL and tN: GL quote suggestions in the quote selector, from useGlQuoteHistory */
+  glQuoteHistory: PropTypes.object,
   /** tN: returns the original-language verseObjects for a Reference such as 1:3-4 (or null) */
   getOrigVerseObjectsForRef: PropTypes.func,
   owner: PropTypes.string.isRequired,
