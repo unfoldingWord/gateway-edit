@@ -713,9 +713,10 @@ export default function ResourceCard({
       changeRowValue(columnName === 'OrigWords' ? quoteColumn : columnName, value))
   }
 
-  // tWL only: dialog for editing all the columns of an existing row
-  // (not tied to markdownView: the tWL list hides that toggle, like the Add and Delete buttons do)
-  const canEditRows = isResourceTsv && cardResourceId === 'twl' && editable
+  // tWL and tN: dialog for editing all the columns of an existing row (tWL: a pencil on each
+  // row of the list; tN: in the title bar, for the note shown). Not tied to markdownView:
+  // the tWL list hides that toggle, like the Add and Delete buttons do.
+  const canEditRows = isResourceTsv && (cardResourceId === 'twl' || cardResourceId === 'tn') && editable
   // rows changed by the edit dialog: the list shows their new values until the reload after saving
   const [editedRows, setEditedRows] = useState([])
   const [editRowIndex, setEditRowIndex] = useState(null)
@@ -723,6 +724,29 @@ export default function ResourceCard({
   const editRowDialogBoundsState = useState(null)
   const [editRowDialogBounds, setEditRowDialogBounds] =
     useUserLocalStorage?.(`editRowDialogBounds_${resourceId}`, null) || editRowDialogBoundsState
+
+  // tN: the verse(s) of the edited row's Reference (can be a range), to select and check its Quote
+  const editRowReference = isTn ? editRow?.Reference : undefined
+  const editRowVerseObjects = useMemo(
+    () => (editRowReference && getOrigVerseObjectsForRef ? getOrigVerseObjectsForRef(editRowReference) : null),
+    [editRowReference, getOrigVerseObjectsForRef],
+  )
+  const editRowSegments = useMemo(() => verseObjectsToSegments(editRowVerseObjects), [editRowVerseObjects])
+  // tN: the note shown is `item`, from the last load, so show the saved edits until the reload
+  const [tnSavedRow, setTnSavedRow] = useState(null)
+  const shownItem = useMemo(() => {
+    if (!tnSavedRow || !item || tnSavedRow.ID !== item.ID) {
+      return item
+    }
+    const changedValues = Object.fromEntries(Object.keys(item)
+      .filter(column => column in tnSavedRow)
+      .map(column => [column, tnSavedRow[column]]))
+    return { ...item, ...changedValues }
+  }, [item, tnSavedRow])
+
+  useEffect(() => {
+    setTnSavedRow(null)
+  }, [item])
 
   useEffect(() => {
     setEditedRows([])
@@ -747,6 +771,11 @@ export default function ResourceCard({
   }
 
   const openEditRowDialog = (rowIndex) => {
+    if (isTn) { // the note shown: nothing else to select
+      isAddRowDialogOpen && closeAddRowDialog()
+      setEditRowIndex(rowIndex)
+      return
+    }
     // same as clicking the row: don't lose unsaved tW edits when the selection changes
     const prompt = showSaveChangesPrompt ? showSaveChangesPrompt('tw', setContent) : Promise.resolve()
     prompt.then(() => {
@@ -776,8 +805,19 @@ export default function ResourceCard({
     delete newRow.fetchResponse
     lastTsvContentRef.current = null
     onTsvEdit(newRow, rowIndex)
-    setEditedRows(rows => rows.includes(rowIndex) ? rows : [...rows, rowIndex])
-    setCurrentCheck?.(getTwlCheck(newRow))
+    if (isTn) {
+      setTnSavedRow(newRow)
+      updateTaDetails?.(newRow.SupportReference)
+      setCurrentCheck?.({
+        quote: newRow.Quote,
+        occurrence: newRow.Occurrence,
+        SupportReference: newRow.SupportReference,
+        reference: newRow.Reference,
+      })
+    } else {
+      setEditedRows(rows => rows.includes(rowIndex) ? rows : [...rows, rowIndex])
+      setCurrentCheck?.(getTwlCheck(newRow))
+    }
     setEditRowIndex(null)
     if (lastTsvContentRef.current) {
       handleSaveEdit(lastTsvContentRef.current)
@@ -913,15 +953,18 @@ export default function ResourceCard({
             initialPosition={editRowDialogBounds ? { x: editRowDialogBounds.x, y: editRowDialogBounds.y } : undefined}
             initialSize={editRowDialogBounds ? { width: editRowDialogBounds.width, height: editRowDialogBounds.height } : undefined}
             onBoundsChange={setEditRowDialogBounds}
-            origVerseObjects={origVerseObjects}
+            origVerseObjects={isTn ? editRowVerseObjects : origVerseObjects}
             originalLanguageId={originalLanguageId}
             getLexiconData={getLexiconData}
-            quoteSelectorTitle={quoteSelectorTitle}
+            quoteColumn={quoteColumn}
+            quoteSelectorTitle={isTn
+              ? `${translate('quote_select.title')} - ${bookId?.toUpperCase()} ${editRow?.Reference || `${chapter}:${verse}`}`
+              : quoteSelectorTitle}
             quoteSelectorPosition={quoteSelectorBounds ? { x: quoteSelectorBounds.x, y: quoteSelectorBounds.y } : undefined}
             quoteSelectorSize={quoteSelectorBounds ? { width: quoteSelectorBounds.width, height: quoteSelectorBounds.height } : undefined}
             onQuoteSelectorBoundsChange={setQuoteSelectorBounds}
-            twArticleConfig={twArticleConfig}
-            origSegments={origSegments}
+            twArticleConfig={isTwl ? twArticleConfig : undefined}
+            origSegments={isTn ? editRowSegments : origSegments}
           />
         )}
         <DeleteRowDialog
@@ -934,7 +977,25 @@ export default function ResourceCard({
     )
     : null
 
-  const TsvAddAndDeleteButtons = <>{AddTsvButton}{DeleteTsvButton}</>
+  // tN title bar: edit the note shown
+  const EditTsvButton = (canEditRows && isTn && items?.length)
+    ? (
+      <Tooltip title={translate('edit_row.button_hint')}>
+        <span>
+          <IconButton
+            aria-label={translate('edit_row.button_hint')}
+            onClick={() => openEditRowDialog(itemIndex)}
+            color={editRowIndex !== null ? 'primary' : 'default'}
+            disabled={!getTsvRow?.(itemIndex)}
+          >
+            <EditIcon />
+          </IconButton>
+        </span>
+      </Tooltip>
+    )
+    : null
+
+  const TsvAddAndDeleteButtons = <>{AddTsvButton}{EditTsvButton}{DeleteTsvButton}</>
 
   // buttons for each row of the tWL list; with editing on, also a button to edit the row
   const twlRowActionButtons = ({ rowIndex }) => (
@@ -1010,7 +1071,7 @@ export default function ResourceCard({
           filters={filters}
           fontSize={fontSize}
           id={`${id}_content`}
-          item={item}
+          item={shownItem}
           items={listItems}
           languageId={languageId}
           markdown={

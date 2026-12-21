@@ -3,13 +3,15 @@ import PropTypes from 'prop-types'
 import { Button } from '@mui/material'
 import { AddRowForm, ModelessDialog } from 'scripture-tsv'
 import { QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
-import FieldCheckText, { getOrigQuoteHelperTexts } from '@components/FieldCheckText'
+import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts } from '@components/FieldCheckText'
 import { checkTags } from '@utils/twLinkHelpers'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
 import { translate } from '@utils/lexiconHelpers'
 
 // columns that identify the row and are not edited here
 const READ_ONLY_COLUMNS = ['Reference', 'ID']
+// values the app adds to loaded rows, which are not TSV columns
+const NOT_COLUMNS = ['glQuote', 'markdown', 'filePath', 'fetchResponse']
 
 /**
  * the columns of a TSV row that the form edits
@@ -19,7 +21,7 @@ const READ_ONLY_COLUMNS = ['Reference', 'ID']
 function getEditableValues(row) {
   return Object.fromEntries(
     Object.entries(row || {})
-      .filter(([column]) => !READ_ONLY_COLUMNS.includes(column) && !column.startsWith('_'))
+      .filter(([column]) => !READ_ONLY_COLUMNS.includes(column) && !NOT_COLUMNS.includes(column) && !column.startsWith('_'))
       .map(([column, value]) => [column, value ?? '']),
   )
 }
@@ -27,8 +29,9 @@ function getEditableValues(row) {
 /**
  * Modeless dialog for editing an existing TSV row. Changes are kept in the
  * dialog until Save, which calls onSave with the changed columns; Cancel
- * throws them away. When the row has OrigWords and the original-language verse
- * is loaded, OrigWords/Occurrence can also be picked with the quote selector.
+ * throws them away. When the row has a quote column (tWL OrigWords, tN Quote) and the
+ * original-language verse is loaded, the quote and Occurrence can also be picked with
+ * the quote selector.
  */
 export default function EditTsvRowDialog({
   open,
@@ -49,6 +52,7 @@ export default function EditTsvRowDialog({
   onQuoteSelectorBoundsChange,
   twArticleConfig,
   origSegments = [],
+  quoteColumn = 'OrigWords',
 }) {
   const [values, setValues] = useState({})
   const [isQuoteSelectorOpen, setIsQuoteSelectorOpen] = useState(false)
@@ -67,11 +71,11 @@ export default function EditTsvRowDialog({
   }
 
   const isOrigVerseLoaded = !!origVerseObjects?.length
-  const canSelectOrigWords = 'OrigWords' in values
+  const canSelectOrigWords = quoteColumn in values
 
   const fieldAdornments = canSelectOrigWords
     ? {
-      OrigWords: (
+      [quoteColumn]: (
         <SelectWordsButton
           isVerseLoaded={isOrigVerseLoaded}
           isSelectorOpen={isQuoteSelectorOpen}
@@ -84,6 +88,20 @@ export default function EditTsvRowDialog({
   // warn when TWLink is malformed or its tW article doesn't exist, or Tags don't fit
   const hasTwLink = 'TWLink' in values && !!twArticleConfig
   const twLinkCheck = useTwLinkCheck(values.TWLink, twArticleConfig, open && hasTwLink)
+
+  const getHelperTexts = () => {
+    if (quoteColumn === 'Quote') { // tN: the Reference is needed for intro notes
+      return getTnQuoteHelperTexts({ ...values, Reference: row?.Reference }, origSegments)
+    }
+    if (hasTwLink) {
+      return {
+        TWLink: <FieldCheckText check={twLinkCheck} />,
+        Tags: <FieldCheckText check={checkTags(values.Tags, values.TWLink)} />,
+        ...getOrigQuoteHelperTexts(values, origSegments),
+      }
+    }
+    return undefined
+  }
 
   const isChanged = Object.entries(values).some(([column, value]) => (row?.[column] ?? '') !== value)
 
@@ -109,13 +127,7 @@ export default function EditTsvRowDialog({
           changeRowValue={changeValue}
           columnsFilterOptions={columnsFilterOptions}
           fieldAdornments={fieldAdornments}
-          fieldHelperTexts={hasTwLink
-            ? {
-              TWLink: <FieldCheckText check={twLinkCheck} />,
-              Tags: <FieldCheckText check={checkTags(values.Tags, values.TWLink)} />,
-              ...getOrigQuoteHelperTexts(values, origSegments),
-            }
-            : undefined}
+          fieldHelperTexts={getHelperTexts()}
         />
       </ModelessDialog>
       {canSelectOrigWords && (
@@ -125,9 +137,11 @@ export default function EditTsvRowDialog({
           title={quoteSelectorTitle}
           verseObjects={origVerseObjects}
           originalLanguageId={originalLanguageId}
-          origWords={values.OrigWords}
+          quoteColumn={quoteColumn}
+          origWords={values[quoteColumn]}
           occurrence={values.Occurrence || '1'}
-          onChange={changes => Object.entries(changes).forEach(([column, value]) => changeValue(column, value))}
+          onChange={changes => Object.entries(changes)
+            .forEach(([column, value]) => changeValue(column === 'OrigWords' ? quoteColumn : column, value))}
           initialPosition={quoteSelectorPosition}
           initialSize={quoteSelectorSize}
           onBoundsChange={onQuoteSelectorBoundsChange}
@@ -162,6 +176,8 @@ EditTsvRowDialog.propTypes = {
   onQuoteSelectorBoundsChange: PropTypes.func,
   /** where to look for tW articles, to check TWLink: { server, owner, languageId, ref, token } */
   twArticleConfig: PropTypes.object,
-  /** the original-language verse from verseObjectsToSegments, to check OrigWords/Occurrence */
+  /** the original-language verse from verseObjectsToSegments, to check the quote and Occurrence */
   origSegments: PropTypes.array,
+  /** the row's quote column: OrigWords (tWL) or Quote (tN) */
+  quoteColumn: PropTypes.string,
 }
