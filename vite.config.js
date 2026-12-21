@@ -26,6 +26,9 @@ export default defineConfig(({ mode }) => {
           if (env.VITE_USE_LOCAL_SCRIPTURE_RESOURCES_RCL === 'true') {
             console.log('\x1b[33m%s\x1b[0m', '⚠️  Using local scripture-resources-rcl from ../scripture-resources-rcl/src');
           }
+          if (env.VITE_USE_LOCAL_SCRIPTURE_TSV === 'true') {
+            console.log('\x1b[33m%s\x1b[0m', '⚠️  Using local scripture-tsv from ../scripture-tsv/src');
+          }
         }
       }
     ],
@@ -43,6 +46,9 @@ export default defineConfig(({ mode }) => {
         'scripture-resources-rcl': env.VITE_USE_LOCAL_SCRIPTURE_RESOURCES_RCL === 'true'
           ? path.resolve(__dirname, '../scripture-resources-rcl/src')
           : 'scripture-resources-rcl',
+        'scripture-tsv': env.VITE_USE_LOCAL_SCRIPTURE_TSV === 'true'
+          ? path.resolve(__dirname, '../scripture-tsv/src')
+          : 'scripture-tsv',
         '@': path.resolve(__dirname, './src'),
         '@components': path.resolve(__dirname, './src/components'),
         '@context': path.resolve(__dirname, './src/context'),
@@ -52,6 +58,8 @@ export default defineConfig(({ mode }) => {
         '@styles': path.resolve(__dirname, './src/styles'),
       },
       extensions: ['.js', '.jsx', '.ts', '.tsx', '.json', '.css'],
+      // when sibling repos are aliased locally, use this app's single copy of these packages
+      dedupe: ['react', 'react-dom', '@mui/material', '@mui/icons-material', '@mui/styles', '@emotion/react', '@emotion/styled'],
     },
     css: {
       modules: {

@@ -77,7 +77,7 @@
     "regenerator-runtime": "^0.13.7",
     "resource-workspace-rcl": "2.1.4",
     "scripture-resources-rcl": "6.6.2",
-    "scripture-tsv": "1.2.0",
+    "scripture-tsv": "/Users/blm0/Development/RCL/scripture-tsv/scripture-tsv-1.2.1-beta.2.tgz",
     "single-scripture-rcl": "3.5.7",
     "tailwindcss": "^2.0.4",
     "tc-ui-toolkit": "5.3.3",

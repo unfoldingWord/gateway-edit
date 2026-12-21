@@ -25,7 +25,7 @@ import {
   useTsvData,
   useAddTsv,
   AddRowButton,
-  AddRowDialog,
+  AddRowDialogModeless,
   AddRowForm,
   DeleteRowButton,
   DeleteRowDialog
@@ -641,6 +641,16 @@ export default function ResourceCard({
     ? useAddTsv({ tsvs, chapter, verse, itemIndex, columnsFilter, addRowToTsv })
     : {}
 
+  // the add row dialog is modeless, so close it if the user navigates to a different reference
+  const isAddRowDialogOpenRef = useRef(isAddRowDialogOpen)
+  isAddRowDialogOpenRef.current = isAddRowDialogOpen
+
+  useEffect(() => {
+    if (isAddRowDialogOpenRef.current) {
+      closeAddRowDialog()
+    }
+  }, [bookId, chapter, verse])
+
   const TsvForm = isResourceTsv
     ? (
         <AddRowForm
@@ -651,24 +661,26 @@ export default function ResourceCard({
       )
     : null
 
+  // The buttons are rendered in every row of the tWL list, so the dialogs are kept
+  // separate and rendered only once (see TsvDialogs below). Otherwise each row
+  // would open its own copy of the dialog.
   const AddTsvButton = isResourceTsv
+    ? <AddRowButton onClick={openAddRowDialog} />
+    : null
+
+  const DeleteTsvButton = isResourceTsv
+    ? <DeleteRowButton onClick={() => setIsTsvDeleteDialogOpen(true)} />
+    : null
+
+  const TsvDialogs = isResourceTsv
     ? (
       <>
-        <AddRowButton onClick={openAddRowDialog} />
-        <AddRowDialog
+        <AddRowDialogModeless
           open={isAddRowDialogOpen}
           onClose={closeAddRowDialog}
           onSubmit={submitRowEdits}
           tsvForm={TsvForm}
         />
-      </>
-    )
-    : null
-
-  const DeleteTsvButton = isResourceTsv
-    ? (
-      <>
-        <DeleteRowButton onClick={() => setIsTsvDeleteDialogOpen(true)} />
         <DeleteRowDialog
           open={isTsvDeleteDialogOpen}
           onClose={() => setIsTsvDeleteDialogOpen(false)}
@@ -699,64 +711,68 @@ export default function ResourceCard({
     ]
 
   return (
-    <Card
-      cardResourceId={cardResourceId}
-      classes={classes}
-      disableFilters={disableFilters}
-      disableNavigation={disableNavigation}
-      editable={editable && markdownView}
-      filters={filters}
-      fontSize={fontSize}
-      headers={headers}
-      hideMarkdownToggle={hideMarkdownToggle}
-      id={id}
-      items={items}
-      itemIndex={itemIndex}
-      markdownView={markdownView}
-      onMinimize={onMinimize ? () => onMinimize(id) : null}
-      onRenderToolbar={onRenderToolbar}
-      onSaveEdit={handleSaveEdit}
-      title={title}
-      saved={saved || isEditing || savedContent === content}
-      setContent={setContent}
-      setFilters={setFilters}
-      setFontSize={setFontSize}
-      setItemIndex={setItemIndex}
-      setMarkdownView={setMarkdownView}
-      showSaveChangesPrompt={showSaveChangesPrompt}
-    >
-      <CardContent
+    <>
+      <Card
         cardResourceId={cardResourceId}
+        classes={classes}
+        disableFilters={disableFilters}
+        disableNavigation={disableNavigation}
         editable={editable && markdownView}
-        errorMessage={
-          isEditing ? 'Saving Resource...' : message || errorMessage
-        }
         filters={filters}
         fontSize={fontSize}
-        id={`${id}_content`}
-        item={item}
+        headers={headers}
+        hideMarkdownToggle={hideMarkdownToggle}
+        id={id}
         items={items}
-        languageId={languageId}
-        markdown={
-          (cardResourceId === 'ta' || cardResourceId === 'tw') &&
-          content.length > 0
-            ? content
-            : markdown
-        } // Adding content value to maintain edit changes even when switching between markdown and html views on tA.
+        itemIndex={itemIndex}
         markdownView={markdownView}
-        onEdit={updateTempContent}
-        onTsvEdit={onTsvEdit}
-        twlActionButtons={TsvAddAndDeleteButtons}
-        selectedQuote={selectedQuote}
+        onMinimize={onMinimize ? () => onMinimize(id) : null}
+        onRenderToolbar={onRenderToolbar}
+        onSaveEdit={handleSaveEdit}
+        title={title}
+        saved={saved || isEditing || savedContent === content}
         setContent={setContent}
-        setCurrentCheck={setCurrentCheck}
-        setItemIndex={setItemIndexPure}
-        shouldDisableClick={isAddRowDialogOpen || isTsvDeleteDialogOpen}
+        setFilters={setFilters}
+        setFontSize={setFontSize}
+        setItemIndex={setItemIndex}
+        setMarkdownView={setMarkdownView}
         showSaveChangesPrompt={showSaveChangesPrompt}
-        updateTaDetails={updateTaDetails}
-        viewMode={viewMode}
-      />
-    </Card>
+      >
+        <CardContent
+          cardResourceId={cardResourceId}
+          editable={editable && markdownView}
+          errorMessage={
+            isEditing ? 'Saving Resource...' : message || errorMessage
+          }
+          filters={filters}
+          fontSize={fontSize}
+          id={`${id}_content`}
+          item={item}
+          items={items}
+          languageId={languageId}
+          markdown={
+            (cardResourceId === 'ta' || cardResourceId === 'tw') &&
+            content.length > 0
+              ? content
+              : markdown
+          } // Adding content value to maintain edit changes even when switching between markdown and html views on tA.
+          markdownView={markdownView}
+          onEdit={updateTempContent}
+          onTsvEdit={onTsvEdit}
+          twlActionButtons={TsvAddAndDeleteButtons}
+          selectedQuote={selectedQuote}
+          setContent={setContent}
+          setCurrentCheck={setCurrentCheck}
+          setItemIndex={setItemIndexPure}
+          shouldDisableClick={isAddRowDialogOpen || isTsvDeleteDialogOpen}
+          showSaveChangesPrompt={showSaveChangesPrompt}
+          updateTaDetails={updateTaDetails}
+          viewMode={viewMode}
+        />
+      </Card>
+      {/* rendered once, outside Card, which expects a single child */}
+      {TsvDialogs}
+    </>
   )
 }
 

@@ -11,7 +11,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const PACKAGE_JSON = path.join(ROOT, 'package.json');
-const PACKAGES = [ 'enhanced-word-aligner-rcl', 'single-scripture-rcl' ];
+const PACKAGES = [ 'enhanced-word-aligner-rcl', 'single-scripture-rcl' , 'scripture-tsv'];
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
