@@ -4,6 +4,7 @@ import {
   getQuoteParts,
   getWords,
   joinVerseObjects,
+  normalizeString,
   quoteToSelection,
   selectionToQuote,
   selectionToRuns,
@@ -254,6 +255,15 @@ describe('selection editing', () => {
   it('adds a range of words dragged in either direction', () => {
     expect(addWordRange([1], 5, 3)).toEqual([1, 3, 4, 5])
     expect(addWordRange([4], 3, 5)).toEqual([3, 4, 5])
+  })
+})
+
+describe('normalizeString', () => {
+  it('matches the normalization the scripture card uses to highlight quotes', () => {
+    // eslint-disable-next-line global-require
+    const { normalizeString: srrNormalizeString } = require('scripture-resources-rcl/dist/core/selections/selections')
+    const samples = [GREEK, HEBREW, 'ἀπ’ ἀρχῆς,', `${hebrewWords[16]}${MAQAF}${hebrewWords[17]}`, '  τοῦ   λόγου ', '', 'ὃ & ἡμῶν']
+    samples.forEach(sample => expect(normalizeString(sample)).toEqual(srrNormalizeString(sample)))
   })
 })
 

@@ -4,10 +4,23 @@
  *
  * A selection is a sorted array of word indexes into the verse's words. Words
  * are compared after the same normalization that the scripture card uses to
- * highlight quotes (normalizeString from scripture-resources-rcl), so that what
+ * highlight quotes (see normalizeString below), so that what
  * is selected here is what the scripture card highlights.
  */
-import { normalizeString } from 'scripture-resources-rcl/dist/core/selections/selections'
+import { tokenize } from 'string-punctuation-tokenizer'
+
+/**
+ * Normalize text the way the scripture card does when it highlights a quote
+ * (normalizeString in scripture-resources-rcl, which uses the same tokenizer
+ * and options): words only, Unicode-normalized, joined by single spaces.
+ * @param {string} text
+ * @return {string}
+ */
+export function normalizeString(text) {
+  return tokenize({
+    text: text || '', includePunctuation: false, normalize: true,
+  }).join(' ')
+}
 
 export const MAQAF = '\u05BE'
 export const DEFAULT_OCCURRENCE = '1'
