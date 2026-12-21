@@ -43,3 +43,31 @@
 - Selecting by mouse-drag over text, as in tC, versus clicking word tokens: clicking is more reliable for Hebrew maqaf and cantillation marks. Plan: drag-select, with click on a single word as a shortcut.
  - Answer: yes
 
+
+## Status (2026-12-21)
+Working in `yarn dev` (Next). All four repos are on branch `feature-mcleanb-Improve-translation-helps` and pushed.
+
+Done:
+- Step 1 (scripture-tsv): `ModelessDialog` (exported; drag/resize, `onBoundsChange`, restored bounds kept on screen), `AddRowDialogModeless` wraps it, `AddRowForm` has `fieldAdornments` and controlled text fields.
+- Steps 2–5 (gateway-edit): `src/components/OrigQuoteSelector/` (`QuoteSelectionArea`, `QuoteSelectionDialog`), `src/utils/origQuoteHelpers.js` + 55 Jest tests, tWL verse objects passed from `WorkspaceContainer`, selector button and live two-way sync in `ResourceCard`, Add Row and selector bounds saved per user (`addRowDialogBounds_<resourceId>`, `quoteSelectionDialogBounds`).
+- Add Row dialog no longer opens once per tWL row (dialogs rendered once, outside `Card`).
+- Fixes found on the way: translation-helps-rcl `BranchMerger/index.js` import; single-scripture-rcl `import type` for `ScriptureALignmentEditProps`; Vite local-source dev fixes (`vite.config.js`, `scripts/use-local-deps.sh`).
+
+Left to do:
+- Manual checks in step 8, especially Hebrew (OT book), drag selection, and saved dialog bounds after reload.
+- Selector when editing an existing tWL row: inline editing is in translation-helps-rcl `TsvList`, not in gateway-edit.
+- Drag selection uses pointer events on words, so on touch screens only tapping works.
+- Before merging: publish scripture-tsv, single-scripture-rcl and translation-helps-rcl; point gateway-edit `package.json` at the published versions instead of local `.tgz` paths; then remove the `single-scripture-rcl-type-imports` plugin from `vite.config.js` (only needed for single-scripture-rcl 3.5.7).
+
+## Continuing on another machine
+gateway-edit's `package.json` points at local `.tgz` builds of three sibling repos by absolute path. The `.tgz` files are not in git and the beta versions are not on npm, so build them first.
+
+1. Clone or pull all four repos into the same parent folder, keeping the repo names (`gateway-edit`, `scripture-tsv`, `single-scripture-rcl`, `translation-helps-rcl`), and check out `feature-mcleanb-Improve-translation-helps` in each. Use Node >= 18.18 (CI uses 20.12.2).
+2. Build each sibling's `.tgz` **without bumping its version**, so the file names match what gateway-edit expects (on Windows, run these in Git Bash because the scripts use `rm -rf`):
+   - `cd scripture-tsv && pnpm install && pnpm run prepublishOnly && npm pack` → `scripture-tsv-1.2.1-beta.3.tgz`
+   - `cd single-scripture-rcl && yarn && yarn run prepublishOnly && yarn pack` → `single-scripture-rcl-v3.5.8-beta.4.tgz`
+   - `cd translation-helps-rcl && yarn && yarn run prepublishOnly && yarn pack` → `translation-helps-rcl-v3.6.11-beta.4.tgz`
+3. In gateway-edit, **before** `yarn install`, run `node scripts/update_local_tgz_deps.js`. It points `package.json` at the newest `.tgz` in each sibling folder (with that machine's absolute paths) and runs `yarn install`. The resulting `package.json`/`yarn.lock` path changes are machine-specific.
+4. Run `yarn dev` (Next), or `yarn dev:local` (Vite with sibling `src`; needs bash, and skips sibling repos without `node_modules`).
+
+After changing a sibling repo, `yarn dev` only sees the change once it is repacked and reinstalled: run its `pack:next` (scripture-tsv) or `pack-next` (the other two) script, which bumps the beta version and packs, then `node scripts/update_local_tgz_deps.js` in gateway-edit, and restart `yarn dev` (delete `.next` if it still shows old code).
