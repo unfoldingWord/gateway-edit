@@ -1,6 +1,7 @@
 import React, {
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -49,8 +50,10 @@ import getSha from '@utils/getSha'
 import { StoreContext } from '@context/StoreContext'
 import { QuoteSelectionDialog } from '@components/OrigQuoteSelector'
 import EditTsvRowDialog from '@components/EditTsvRowDialog'
-import TwLinkHelperText from '@components/TwLinkHelperText'
+import FieldCheckText, { getOrigQuoteHelperTexts } from '@components/FieldCheckText'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
+import { checkTags } from '@utils/twLinkHelpers'
+import { checkOrigQuote, verseObjectsToSegments } from '@utils/origQuoteHelpers'
 import { delay } from '../utils/resources'
 
 export default function ResourceCard({
@@ -677,8 +680,10 @@ export default function ResourceCard({
     }
   }, [bookId, chapter, verse])
 
-  // tWL only: select OrigWords/Occurrence from the original-language verse
-  const canSelectOrigWords = isResourceTsv && cardResourceId === 'twl' && !!newRow && 'OrigWords' in newRow
+  // tWL and tN: select the quote (tWL OrigWords, tN Quote) and Occurrence from the original-language verse
+  const QUOTE_COLUMNS = { twl: 'OrigWords', tn: 'Quote' }
+  const quoteColumn = QUOTE_COLUMNS[cardResourceId]
+  const canSelectOrigWords = isResourceTsv && !!quoteColumn && !!newRow && quoteColumn in newRow
   const isOrigVerseLoaded = !!origVerseObjects?.length
   const [isQuoteSelectorOpen, setIsQuoteSelectorOpen] = useState(false)
   const quoteSelectorBoundsState = useState(null)
@@ -693,8 +698,10 @@ export default function ResourceCard({
     }
   }, [isAddRowDialogOpen])
 
+  // the selector reports OrigWords/Occurrence; OrigWords goes in this card's quote column
   const onQuoteChange = (changes) => {
-    Object.entries(changes).forEach(([columnName, value]) => changeRowValue(columnName, value))
+    Object.entries(changes).forEach(([columnName, value]) =>
+      changeRowValue(columnName === 'OrigWords' ? quoteColumn : columnName, value))
   }
 
   // tWL only: dialog for editing all the columns of an existing row
@@ -784,8 +791,8 @@ export default function ResourceCard({
 
   const fieldAdornments = canSelectOrigWords
     ? {
-      OrigWords: (
-        <Tooltip title={isOrigVerseLoaded ? 'Select from the original-language verse' : 'The original-language verse is still loading'}>
+      [quoteColumn]: (
+        <Tooltip title={isOrigVerseLoaded ? 'Select from the original-language verse' : 'The original-language verse is not loaded (still loading, or no verse here)'}>
           {/* span so the tooltip works while the button is disabled */}
           <span>
             <IconButton
@@ -802,7 +809,9 @@ export default function ResourceCard({
     }
     : undefined
 
-  // tWL only: warn when TWLink is malformed or its tW article doesn't exist
+  // tWL only: warn when TWLink is malformed or its tW article doesn't exist, when Tags
+  // don't fit, or when OrigWords/Occurrence aren't in the original-language verse
+  const origSegments = useMemo(() => verseObjectsToSegments(origVerseObjects), [origVerseObjects])
   const twArticleConfig = {
     server,
     owner,
@@ -824,7 +833,13 @@ export default function ResourceCard({
           changeRowValue={changeRowValue}
           columnsFilterOptions={columnsFilterOptions}
           fieldAdornments={fieldAdornments}
-          fieldHelperTexts={isTwl ? { TWLink: <TwLinkHelperText check={addRowTwLinkCheck} /> } : undefined}
+          fieldHelperTexts={isTwl
+            ? {
+              TWLink: <FieldCheckText check={addRowTwLinkCheck} />,
+              Tags: <FieldCheckText check={checkTags(newRow?.Tags, newRow?.TWLink)} />,
+              ...getOrigQuoteHelperTexts(newRow, origSegments),
+            }
+            : undefined}
         />
       )
     : null
@@ -865,7 +880,7 @@ export default function ResourceCard({
             title={`Select Original Words - ${bookId?.toUpperCase()} ${chapter}:${verse}`}
             verseObjects={origVerseObjects}
             originalLanguageId={originalLanguageId}
-            origWords={newRow.OrigWords}
+            origWords={newRow[quoteColumn]}
             occurrence={newRow.Occurrence}
             onChange={onQuoteChange}
             initialPosition={quoteSelectorBounds ? { x: quoteSelectorBounds.x, y: quoteSelectorBounds.y } : undefined}
@@ -893,6 +908,7 @@ export default function ResourceCard({
             quoteSelectorSize={quoteSelectorBounds ? { width: quoteSelectorBounds.width, height: quoteSelectorBounds.height } : undefined}
             onQuoteSelectorBoundsChange={setQuoteSelectorBounds}
             twArticleConfig={twArticleConfig}
+            origSegments={origSegments}
           />
         )}
         <DeleteRowDialog
@@ -1021,7 +1037,7 @@ ResourceCard.propTypes = {
   disableNavigation: PropTypes.bool,
   errorMessage: PropTypes.string,
   filePath: PropTypes.string,
-  /** tWL only: lexicon lookup for the words in the quote selector (see useLexicon) */
+  /** tWL and tN: lexicon lookup for the words in the quote selector (see useLexicon) */
   getLexiconData: PropTypes.func,
   hideMarkdownToggle: PropTypes.bool,
   id: PropTypes.string,
@@ -1036,9 +1052,9 @@ ResourceCard.propTypes = {
    *    isAccessError - is true if this was an error trying to access file and could likely be due to network connection problem
    *    resourceStatus - is object containing details about problems fetching resource */
   onResourceError: PropTypes.func,
-  /** tWL only: language of the original-language verse ('hbo' or 'el-x-koine') */
+  /** tWL and tN: language of the original-language verse ('hbo' or 'el-x-koine') */
   originalLanguageId: PropTypes.string,
-  /** tWL only: verseObjects of the current original-language verse, used to select OrigWords */
+  /** tWL and tN: verseObjects of the current original-language verse, used to select OrigWords / Quote */
   origVerseObjects: PropTypes.array,
   owner: PropTypes.string.isRequired,
   projectId: PropTypes.string.isRequired,

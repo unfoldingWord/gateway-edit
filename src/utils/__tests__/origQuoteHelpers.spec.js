@@ -1,6 +1,7 @@
 import {
   MAQAF,
   addWordRange,
+  checkOrigQuote,
   getQuoteParts,
   getWords,
   joinVerseObjects,
@@ -87,6 +88,8 @@ describe('verseObjectsToSegments', () => {
 
   it('handles missing verseObjects', () => {
     expect(verseObjectsToSegments(undefined)).toEqual([])
+    expect(verseObjectsToSegments(null)).toEqual([])
+    expect(verseObjectsToSegments([{ type: 'milestone', children: null }])).toEqual([])
   })
 })
 
@@ -280,5 +283,59 @@ describe('getQuoteParts', () => {
   it('splits on "&" and normalizes each part (to NFD, like the scripture card highlighting)', () => {
     const nfd = (text) => text.normalize('NFD')
     expect(getQuoteParts('ὃ ἑωράκαμεν & ἡμῶν,')).toEqual([[nfd('ὃ'), nfd('ἑωράκαμεν')], [nfd('ἡμῶν')]])
+  })
+})
+
+describe('checkOrigQuote', () => {
+  const ok = { status: 'ok' }
+
+  it('accepts a quote that is in the verse at its occurrence', () => {
+    expect(checkOrigQuote('ἀκηκόαμεν', '1', greekSegments)).toEqual({ origWords: ok, occurrence: ok })
+    expect(checkOrigQuote('ὃ', '4', greekSegments)).toEqual({ origWords: ok, occurrence: ok })
+    expect(checkOrigQuote('ἀπ’ ἀρχῆς & ἀκηκόαμεν', '1', greekSegments)).toEqual({ origWords: ok, occurrence: ok })
+    // the three וְשֵׁם have different accents, so each is occurrence 1 of its own form
+    expect(checkOrigQuote(hebrewWords[6], '1', hebrewSegments)).toEqual({ origWords: ok, occurrence: ok })
+    expect(checkOrigQuote(hebrewWords[6], '2', hebrewSegments).occurrence.status).toEqual('invalid')
+  })
+
+  it('requires both values', () => {
+    expect(checkOrigQuote('', '1', greekSegments).origWords.message).toEqual('OrigWords is required')
+    expect(checkOrigQuote('ὃ', '', greekSegments).occurrence.message).toEqual('Occurrence is required')
+  })
+
+  it('warns about extra spaces in OrigWords', () => {
+    expect(checkOrigQuote(' ἀκηκόαμεν', '1', greekSegments).origWords.message).toEqual('OrigWords has extra spaces')
+    expect(checkOrigQuote('ἀπ’  ἀρχῆς', '1', greekSegments).origWords.message).toEqual('OrigWords has extra spaces')
+  })
+
+  it('wants a whole number of 1 or more for Occurrence', () => {
+    ['0', '-1', '1.5', 'one', '2a'].forEach(occurrence => {
+      expect(checkOrigQuote('ὃ', occurrence, greekSegments).occurrence.message)
+        .toEqual('Occurrence should be a whole number, 1 or more')
+    })
+    expect(checkOrigQuote('ὃ', 2, greekSegments).occurrence).toEqual(ok)
+  })
+
+  it('warns when OrigWords or a part of it is not in the verse', () => {
+    expect(checkOrigQuote('λόγος', '1', greekSegments).origWords.message).toEqual('OrigWords is not in this verse')
+    expect(checkOrigQuote('ἀκηκόαμεν & λόγος', '1', greekSegments).origWords.message)
+      .toEqual('A part of OrigWords is not in this verse')
+  })
+
+  it('warns when the occurrence is more than the verse has', () => {
+    expect(checkOrigQuote('ὃ', '5', greekSegments).occurrence.message)
+      .toEqual('This verse has only 4 occurrences of OrigWords')
+    expect(checkOrigQuote('ἀκηκόαμεν', '2', greekSegments).occurrence.message)
+      .toEqual('This verse has only 1 occurrence of OrigWords')
+  })
+
+  it('warns when the parts of a gapped quote are out of order', () => {
+    expect(checkOrigQuote('ἀκηκόαμεν & ἀπ’ ἀρχῆς', '1', greekSegments).origWords.message)
+      .toEqual('The parts of OrigWords are not in this order in the verse')
+  })
+
+  it('checks only the values when the verse is not loaded', () => {
+    expect(checkOrigQuote('λόγος', '1', [])).toEqual({ origWords: { status: 'unknown' }, occurrence: ok })
+    expect(checkOrigQuote('λόγος', '0', []).occurrence.status).toEqual('invalid')
   })
 })

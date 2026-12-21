@@ -549,8 +549,8 @@ function WorkspaceContainer() {
     useUserLocalStorage,
   }
 
-  // original-language verse(s) for the current reference, used by the tWL card to
-  // select OrigWords. Null until the original-language book has loaded.
+  // original-language verse(s) for the current reference, used by the tWL and tN cards to
+  // select OrigWords / Quote. Null until the original-language book has loaded.
   const twlOriginalLanguageId = isNT(bookId) ? NT_ORIG_LANG : OT_ORIG_LANG
   const twlOrigVerseObjects = useMemo(() => {
     if (!originalScriptureBookObjects || originalScriptureBookObjects.fetchedBook !== bookId || !chapter || !verse) {
@@ -771,6 +771,9 @@ function WorkspaceContainer() {
       setCurrentCheck: setCurrentCheck,
       selectedQuote: selectedQuote,
       updateTaDetails: updateTaDetails,
+      origVerseObjects: twlOrigVerseObjects,
+      originalLanguageId: twlOriginalLanguageId,
+      getLexiconData,
       loggedInUser: loggedInUser,
       authentication: authentication,
       setSavedChanges: setSavedChanges,

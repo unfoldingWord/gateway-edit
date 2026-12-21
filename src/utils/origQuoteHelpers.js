@@ -50,7 +50,10 @@ export function verseObjectsToSegments(verseObjects) {
     }
   }
 
-  const walk = (objects = []) => {
+  const walk = (objects) => {
+    if (!Array.isArray(objects)) {
+      return // e.g. null when the verse isn't loaded
+    }
     for (const verseObject of objects) {
       if (!verseObject) {
         continue
@@ -315,4 +318,70 @@ export function addWordRange(selection, fromWordIndex, toWordIndex) {
   const end = Math.max(fromWordIndex, toWordIndex)
   const range = Array.from({ length: end - start + 1 }, (_, i) => start + i)
   return normalizeSelection([...selection, ...range])
+}
+
+/**
+ * Check the OrigWords and Occurrence of a tWL row against the original-language
+ * verse. Without the verse (segments empty) only the values themselves are checked.
+ * Each result is { status: 'ok'|'invalid'|'unknown', message? }.
+ * @param {string} origWords
+ * @param {string|number} occurrence
+ * @param {object[]} segments - from verseObjectsToSegments, or [] if the verse isn't loaded
+ * @return {{ origWords: object, occurrence: object }}
+ */
+export function checkOrigQuote(origWords, occurrence, segments = []) {
+  const ok = { status: 'ok' }
+  const result = { origWords: ok, occurrence: ok }
+  const quote = origWords || ''
+  const occurrenceText = String(occurrence ?? '').trim()
+
+  if (!quote.trim()) {
+    result.origWords = { status: 'invalid', message: 'OrigWords is required' }
+  } else if (quote !== quote.trim() || /\s{2,}/.test(quote)) {
+    result.origWords = { status: 'invalid', message: 'OrigWords has extra spaces' }
+  }
+
+  const occurrenceNumber = Number(occurrenceText)
+  const isValidOccurrence = /^\d+$/.test(occurrenceText) && occurrenceNumber >= 1
+
+  if (!occurrenceText) {
+    result.occurrence = { status: 'invalid', message: 'Occurrence is required' }
+  } else if (!isValidOccurrence) {
+    result.occurrence = { status: 'invalid', message: 'Occurrence should be a whole number, 1 or more' }
+  }
+
+  const parts = getQuoteParts(quote)
+  const verseTokens = getTokens(getWords(segments))
+
+  if (!parts.length || !verseTokens.length) {
+    if (parts.length && result.origWords === ok) {
+      result.origWords = { status: 'unknown' } // the verse isn't loaded, so it can't be checked
+    }
+    return result
+  }
+
+  const missingPart = parts.find(part => !findTokenMatches(verseTokens, part).length)
+  if (missingPart) {
+    result.origWords = {
+      status: 'invalid',
+      message: parts.length > 1 ? 'A part of OrigWords is not in this verse' : 'OrigWords is not in this verse',
+    }
+    return result
+  }
+
+  const firstMatchCount = findTokenMatches(verseTokens, parts[0]).length
+  if (isValidOccurrence && occurrenceNumber > firstMatchCount) {
+    const what = parts.length > 1 ? 'the first part of OrigWords' : 'OrigWords'
+    result.occurrence = {
+      status: 'invalid',
+      message: `This verse has only ${firstMatchCount} occurrence${firstMatchCount > 1 ? 's' : ''} of ${what}`,
+    }
+    return result
+  }
+
+  if (isValidOccurrence && parts.length > 1 && !quoteToSelection(quote, occurrenceText, segments).matched) {
+    result.origWords = { status: 'invalid', message: 'The parts of OrigWords are not in this order in the verse' }
+  }
+
+  return result
 }

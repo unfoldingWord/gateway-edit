@@ -4,7 +4,8 @@ import { Button, IconButton, Tooltip } from '@mui/material'
 import { RxLink2 as SelectWordsIcon } from 'react-icons/rx'
 import { AddRowForm, ModelessDialog } from 'scripture-tsv'
 import { QuoteSelectionDialog } from '@components/OrigQuoteSelector'
-import TwLinkHelperText from '@components/TwLinkHelperText'
+import FieldCheckText, { getOrigQuoteHelperTexts } from '@components/FieldCheckText'
+import { checkTags } from '@utils/twLinkHelpers'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
 
 // columns that identify the row and are not edited here
@@ -47,6 +48,7 @@ export default function EditTsvRowDialog({
   quoteSelectorSize,
   onQuoteSelectorBoundsChange,
   twArticleConfig,
+  origSegments = [],
 }) {
   const [values, setValues] = useState({})
   const [isQuoteSelectorOpen, setIsQuoteSelectorOpen] = useState(false)
@@ -70,7 +72,7 @@ export default function EditTsvRowDialog({
   const fieldAdornments = canSelectOrigWords
     ? {
       OrigWords: (
-        <Tooltip title={isOrigVerseLoaded ? 'Select from the original-language verse' : 'The original-language verse is still loading'}>
+        <Tooltip title={isOrigVerseLoaded ? 'Select from the original-language verse' : 'The original-language verse is not loaded (still loading, or no verse here)'}>
           {/* span so the tooltip works while the button is disabled */}
           <span>
             <IconButton
@@ -87,7 +89,7 @@ export default function EditTsvRowDialog({
     }
     : undefined
 
-  // warn when TWLink is malformed or its tW article doesn't exist
+  // warn when TWLink is malformed or its tW article doesn't exist, or Tags don't fit
   const hasTwLink = 'TWLink' in values && !!twArticleConfig
   const twLinkCheck = useTwLinkCheck(values.TWLink, twArticleConfig, open && hasTwLink)
 
@@ -115,7 +117,13 @@ export default function EditTsvRowDialog({
           changeRowValue={changeValue}
           columnsFilterOptions={columnsFilterOptions}
           fieldAdornments={fieldAdornments}
-          fieldHelperTexts={hasTwLink ? { TWLink: <TwLinkHelperText check={twLinkCheck} /> } : undefined}
+          fieldHelperTexts={hasTwLink
+            ? {
+              TWLink: <FieldCheckText check={twLinkCheck} />,
+              Tags: <FieldCheckText check={checkTags(values.Tags, values.TWLink)} />,
+              ...getOrigQuoteHelperTexts(values, origSegments),
+            }
+            : undefined}
         />
       </ModelessDialog>
       {canSelectOrigWords && (
@@ -162,4 +170,6 @@ EditTsvRowDialog.propTypes = {
   onQuoteSelectorBoundsChange: PropTypes.func,
   /** where to look for tW articles, to check TWLink: { server, owner, languageId, ref, token } */
   twArticleConfig: PropTypes.object,
+  /** the original-language verse from verseObjectsToSegments, to check OrigWords/Occurrence */
+  origSegments: PropTypes.array,
 }

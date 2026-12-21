@@ -111,3 +111,59 @@ export function checkTwArticleExists({
   articleCache.set(url, result)
   return result
 }
+
+// tags used in the Tags column of tWL, separated by "; " (e.g. "keyterm; name")
+export const TWL_TAGS = ['keyterm', 'name']
+
+// the tag that the articles of each TWLink category have in the tWL data
+const TAG_FOR_CATEGORY = {
+  kt: 'keyterm',
+  names: 'name',
+}
+
+/**
+ * split a Tags value into its tags
+ * @param {string} tags - e.g. 'keyterm; name'
+ * @return {string[]}
+ */
+export function splitTags(tags) {
+  return (tags || '').split(';').map(tag => tag.trim()).filter(Boolean)
+}
+
+/**
+ * Check the Tags of a tWL row, alone and against its TWLink. In the tWL data
+ * kt links are tagged `keyterm` (a few also `name`), names links `name`, and
+ * other links have no tags.
+ * @param {string} tags
+ * @param {string} twLink
+ * @return {{ status: 'empty'|'ok'|'invalid', message?: string }} message lists every problem found
+ */
+export function checkTags(tags, twLink) {
+  const tagList = splitTags(tags)
+  const problems = []
+
+  const unknown = tagList.filter(tag => !TWL_TAGS.includes(tag))
+  if (unknown.length) {
+    problems.push(`Unknown tag${unknown.length > 1 ? 's' : ''} ${unknown.map(tag => `"${tag}"`).join(', ')}; use ${TWL_TAGS.join(' or ')}`)
+  }
+
+  const duplicates = tagList.filter((tag, index) => tagList.indexOf(tag) !== index)
+  if (duplicates.length) {
+    problems.push(`"${duplicates[0]}" is listed more than once`)
+  }
+
+  const { status, category } = parseTwLink(twLink)
+  if (status === 'valid') {
+    const expectedTag = TAG_FOR_CATEGORY[category]
+    if (expectedTag && !tagList.includes(expectedTag)) {
+      problems.push(`${category} links are tagged "${expectedTag}"`)
+    } else if (!expectedTag && tagList.length) {
+      problems.push(`${category} links usually have no tags`)
+    }
+  }
+
+  if (problems.length) {
+    return { status: 'invalid', message: problems.join('. ') }
+  }
+  return { status: tagList.length ? 'ok' : 'empty' }
+}

@@ -1,7 +1,9 @@
 import {
+  checkTags,
   checkTwArticleExists,
   clearTwArticleCache,
   parseTwLink,
+  splitTags,
 } from '../twLinkHelpers'
 
 describe('parseTwLink', () => {
@@ -92,5 +94,55 @@ describe('checkTwArticleExists', () => {
     const fetchFn = jest.fn(() => Promise.resolve({ ok: true, status: 200 }))
     await checkTwArticleExists({ ...params, fetchFn })
     expect(fetchFn.mock.calls[0][1]).toEqual({ headers: {} })
+  })
+})
+
+describe('splitTags', () => {
+  it('splits on ; and drops spaces and empty parts', () => {
+    expect(splitTags('keyterm; name')).toEqual(['keyterm', 'name'])
+    expect(splitTags('keyterm;name;')).toEqual(['keyterm', 'name'])
+    expect(splitTags('')).toEqual([])
+    expect(splitTags(undefined)).toEqual([])
+  })
+})
+
+describe('checkTags', () => {
+  const KT = 'rc://*/tw/dict/bible/kt/god'
+  const NAMES = 'rc://*/tw/dict/bible/names/paul'
+  const OTHER = 'rc://*/tw/dict/bible/other/servant'
+
+  it('accepts the tags used in the tWL data for each category', () => {
+    expect(checkTags('keyterm', KT)).toEqual({ status: 'ok' })
+    expect(checkTags('keyterm; name', KT)).toEqual({ status: 'ok' })
+    expect(checkTags('name', NAMES)).toEqual({ status: 'ok' })
+    expect(checkTags('', OTHER)).toEqual({ status: 'empty' })
+  })
+
+  it('warns about unknown tags, such as the typo names', () => {
+    const result = checkTags('names', NAMES)
+    expect(result.status).toEqual('invalid')
+    expect(result.message).toMatch(/Unknown tag "names"; use keyterm or name/)
+  })
+
+  it('warns about a tag listed twice', () => {
+    expect(checkTags('name; name', NAMES).message).toMatch(/"name" is listed more than once/)
+  })
+
+  it('warns when the tags do not fit the TWLink category', () => {
+    expect(checkTags('', KT).message).toMatch(/kt links are tagged "keyterm"/)
+    expect(checkTags('keyterm', NAMES).message).toMatch(/names links are tagged "name"/)
+    expect(checkTags('keyterm', OTHER).message).toMatch(/other links usually have no tags/)
+  })
+
+  it('lists every problem', () => {
+    const result = checkTags('nmae', KT)
+    expect(result.message).toMatch(/Unknown tag "nmae"/)
+    expect(result.message).toMatch(/kt links are tagged "keyterm"/)
+  })
+
+  it('checks the tags alone when the TWLink is empty or malformed', () => {
+    expect(checkTags('keyterm', '')).toEqual({ status: 'ok' })
+    expect(checkTags('keyterm', 'god')).toEqual({ status: 'ok' })
+    expect(checkTags('foo', '').status).toEqual('invalid')
   })
 })
