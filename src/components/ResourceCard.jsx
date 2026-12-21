@@ -5,6 +5,8 @@ import React, {
   useState,
 } from 'react'
 import PropTypes from 'prop-types'
+import { IconButton, Tooltip } from '@mui/material'
+import { TextFields as SelectWordsIcon } from '@mui/icons-material'
 import {
   Card,
   CardContent,
@@ -44,6 +46,7 @@ import {
 import generateEditFilePath from '@utils/generateEditFilePath'
 import getSha from '@utils/getSha'
 import { StoreContext } from '@context/StoreContext'
+import { QuoteSelectionDialog } from '@components/OrigQuoteSelector'
 import { delay } from '../utils/resources'
 
 export default function ResourceCard({
@@ -63,6 +66,8 @@ export default function ResourceCard({
   mergeCheck,
   onMinimize,
   onResourceError,
+  originalLanguageId,
+  origVerseObjects,
   owner,
   projectId,
   resourceId,
@@ -641,6 +646,12 @@ export default function ResourceCard({
     ? useAddTsv({ tsvs, chapter, verse, itemIndex, columnsFilter, addRowToTsv })
     : {}
 
+  // remember where the user put the add row dialog and how big they made it,
+  // separately for each resource type since their forms have different columns
+  const addRowDialogBoundsState = useState(null)
+  const [addRowDialogBounds, setAddRowDialogBounds] =
+    useUserLocalStorage?.(`addRowDialogBounds_${resourceId}`, null) || addRowDialogBoundsState
+
   // the add row dialog is modeless, so close it if the user navigates to a different reference
   const isAddRowDialogOpenRef = useRef(isAddRowDialogOpen)
   isAddRowDialogOpenRef.current = isAddRowDialogOpen
@@ -651,12 +662,53 @@ export default function ResourceCard({
     }
   }, [bookId, chapter, verse])
 
+  // tWL only: select OrigWords/Occurrence from the original-language verse
+  const canSelectOrigWords = isResourceTsv && cardResourceId === 'twl' && !!newRow && 'OrigWords' in newRow
+  const isOrigVerseLoaded = !!origVerseObjects?.length
+  const [isQuoteSelectorOpen, setIsQuoteSelectorOpen] = useState(false)
+  const quoteSelectorBoundsState = useState(null)
+  const [quoteSelectorBounds, setQuoteSelectorBounds] =
+    useUserLocalStorage?.('quoteSelectionDialogBounds', null) || quoteSelectorBoundsState
+
+  // the selector belongs to the add row dialog, so it closes with it (this also
+  // covers navigating to another verse, which closes the add row dialog)
+  useEffect(() => {
+    if (!isAddRowDialogOpen) {
+      setIsQuoteSelectorOpen(false)
+    }
+  }, [isAddRowDialogOpen])
+
+  const onQuoteChange = (changes) => {
+    Object.entries(changes).forEach(([columnName, value]) => changeRowValue(columnName, value))
+  }
+
+  const fieldAdornments = canSelectOrigWords
+    ? {
+      OrigWords: (
+        <Tooltip title={isOrigVerseLoaded ? 'Select from the original-language verse' : 'The original-language verse is still loading'}>
+          {/* span so the tooltip works while the button is disabled */}
+          <span>
+            <IconButton
+              aria-label="select original words"
+              onClick={() => setIsQuoteSelectorOpen(true)}
+              disabled={!isOrigVerseLoaded}
+              color={isQuoteSelectorOpen ? 'primary' : 'default'}
+            >
+              <SelectWordsIcon />
+            </IconButton>
+          </span>
+        </Tooltip>
+      ),
+    }
+    : undefined
+
   const TsvForm = isResourceTsv
     ? (
         <AddRowForm
           newRow={newRow}
           changeRowValue={changeRowValue}
           columnsFilterOptions={columnsFilterOptions}
+          fieldAdornments={fieldAdornments}
         />
       )
     : null
@@ -680,7 +732,25 @@ export default function ResourceCard({
           onClose={closeAddRowDialog}
           onSubmit={submitRowEdits}
           tsvForm={TsvForm}
+          initialPosition={addRowDialogBounds ? { x: addRowDialogBounds.x, y: addRowDialogBounds.y } : undefined}
+          initialSize={addRowDialogBounds ? { width: addRowDialogBounds.width, height: addRowDialogBounds.height } : undefined}
+          onBoundsChange={setAddRowDialogBounds}
         />
+        {canSelectOrigWords && (
+          <QuoteSelectionDialog
+            open={isQuoteSelectorOpen && isOrigVerseLoaded}
+            onClose={() => setIsQuoteSelectorOpen(false)}
+            title={`Select Original Words - ${bookId?.toUpperCase()} ${chapter}:${verse}`}
+            verseObjects={origVerseObjects}
+            originalLanguageId={originalLanguageId}
+            origWords={newRow.OrigWords}
+            occurrence={newRow.Occurrence}
+            onChange={onQuoteChange}
+            initialPosition={quoteSelectorBounds ? { x: quoteSelectorBounds.x, y: quoteSelectorBounds.y } : undefined}
+            initialSize={quoteSelectorBounds ? { width: quoteSelectorBounds.width, height: quoteSelectorBounds.height } : undefined}
+            onBoundsChange={setQuoteSelectorBounds}
+          />
+        )}
         <DeleteRowDialog
           open={isTsvDeleteDialogOpen}
           onClose={() => setIsTsvDeleteDialogOpen(false)}
@@ -800,6 +870,10 @@ ResourceCard.propTypes = {
    *    isAccessError - is true if this was an error trying to access file and could likely be due to network connection problem
    *    resourceStatus - is object containing details about problems fetching resource */
   onResourceError: PropTypes.func,
+  /** tWL only: language of the original-language verse ('hbo' or 'el-x-koine') */
+  originalLanguageId: PropTypes.string,
+  /** tWL only: verseObjects of the current original-language verse, used to select OrigWords */
+  origVerseObjects: PropTypes.array,
   owner: PropTypes.string.isRequired,
   projectId: PropTypes.string.isRequired,
   resourceId: PropTypes.string.isRequired,

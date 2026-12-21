@@ -1,0 +1,305 @@
+/**
+ * Helpers for selecting an original-language quote (the tWL `OrigWords` and
+ * `Occurrence` columns) from the words of a verse.
+ *
+ * A selection is a sorted array of word indexes into the verse's words. Words
+ * are compared after the same normalization that the scripture card uses to
+ * highlight quotes (normalizeString from scripture-resources-rcl), so that what
+ * is selected here is what the scripture card highlights.
+ */
+import { normalizeString } from 'scripture-resources-rcl/dist/core/selections/selections'
+
+export const MAQAF = '\u05BE'
+export const DEFAULT_OCCURRENCE = '1'
+const GAP_SEPARATOR = ' & '
+
+/**
+ * Turn a verse's verseObjects into display segments. Word segments carry
+ * their index in the verse and their normalized tokens; text segments hold the
+ * spaces and punctuation between words. Milestones are flattened and
+ * footnotes are skipped.
+ * @param {object[]} verseObjects
+ * @return {object[]} segments: {type: 'word', text, tokens, wordIndex} | {type: 'text', text}
+ */
+export function verseObjectsToSegments(verseObjects) {
+  const segments = []
+  let wordIndex = 0
+
+  const addText = (text) => {
+    if (!text) {
+      return
+    }
+    const last = segments[segments.length - 1]
+    if (last?.type === 'text') {
+      last.text += text
+    } else {
+      segments.push({ type: 'text', text })
+    }
+  }
+
+  const walk = (objects = []) => {
+    for (const verseObject of objects) {
+      if (!verseObject) {
+        continue
+      }
+      if (verseObject.type === 'word') {
+        const text = verseObject.text || ''
+        const normalized = normalizeString(text)
+        if (!normalized) {
+          addText(text)
+          continue
+        }
+        if (segments[segments.length - 1]?.type === 'word') {
+          addText(' ') // keep adjacent words apart
+        }
+        segments.push({
+          type: 'word', text, tokens: normalized.split(' '), wordIndex: wordIndex++,
+        })
+      } else if (verseObject.type === 'footnote') {
+        continue
+      } else {
+        if (verseObject.type === 'text') {
+          addText(verseObject.text)
+        }
+        if (verseObject.children) {
+          walk(verseObject.children)
+        }
+      }
+    }
+  }
+
+  walk(verseObjects)
+  return segments
+}
+
+/**
+ * Join the verseObjects of several verses (for a verse span) into one list.
+ * @param {object[][]} verseObjectsList
+ * @return {object[]}
+ */
+export function joinVerseObjects(verseObjectsList = []) {
+  const joined = []
+  verseObjectsList.filter(Boolean).forEach((verseObjects, index) => {
+    if (index > 0) {
+      joined.push({ type: 'text', text: ' ' })
+    }
+    joined.push(...verseObjects)
+  })
+  return joined
+}
+
+/**
+ * @param {object[]} segments
+ * @return {object[]} word segments only, in verse order (array index === wordIndex)
+ */
+export function getWords(segments) {
+  return segments.filter(segment => segment.type === 'word')
+}
+
+/**
+ * Flatten the words into normalized tokens, each pointing back to its word.
+ * @param {object[]} words
+ * @return {{token: string, wordIndex: number}[]}
+ */
+function getTokens(words) {
+  return words.flatMap(word => word.tokens.map(token => ({ token, wordIndex: word.wordIndex })))
+}
+
+/**
+ * Find where a token sequence occurs in the verse tokens.
+ * @param {{token: string}[]} verseTokens
+ * @param {string[]} quoteTokens
+ * @param {number} from - token position to start searching at
+ * @return {number[]} start positions of each match
+ */
+function findTokenMatches(verseTokens, quoteTokens, from = 0) {
+  const matches = []
+  if (!quoteTokens.length) {
+    return matches
+  }
+  for (let start = from; start + quoteTokens.length <= verseTokens.length; start++) {
+    const isMatch = quoteTokens.every((token, i) => verseTokens[start + i].token === token)
+    if (isMatch) {
+      matches.push(start)
+    }
+  }
+  return matches
+}
+
+/**
+ * Sort a selection and remove duplicates.
+ * @param {number[]} selection
+ * @return {number[]}
+ */
+export function normalizeSelection(selection = []) {
+  return [...new Set(selection)].sort((a, b) => a - b)
+}
+
+/**
+ * Group a selection into runs of adjacent words.
+ * @param {number[]} selection
+ * @return {number[][]}
+ */
+export function selectionToRuns(selection) {
+  const runs = []
+  normalizeSelection(selection).forEach(wordIndex => {
+    const run = runs[runs.length - 1]
+    if (run && run[run.length - 1] === wordIndex - 1) {
+      run.push(wordIndex)
+    } else {
+      runs.push([wordIndex])
+    }
+  })
+  return runs
+}
+
+/**
+ * Get the text between two adjacent words, reduced to the separator used in
+ * a quote: a maqaf if there is one, otherwise a space.
+ */
+function getSeparator(segments, leftWordIndex) {
+  const position = segments.findIndex(segment => segment.type === 'word' && segment.wordIndex === leftWordIndex)
+  let between = ''
+  for (let i = position + 1; i < segments.length && segments[i].type !== 'word'; i++) {
+    between += segments[i].text
+  }
+  return between.includes(MAQAF) ? MAQAF : ' '
+}
+
+/**
+ * Convert a selection of words into the tWL `OrigWords` and `Occurrence`
+ * values. Runs of adjacent words are joined as they appear in the verse
+ * (keeping a maqaf), and gaps between runs become " & ". The occurrence is
+ * that of the first run.
+ * @param {number[]} selection - word indexes
+ * @param {object[]} segments - from verseObjectsToSegments
+ * @return {{OrigWords: string, Occurrence: string}}
+ */
+export function selectionToQuote(selection, segments) {
+  const words = getWords(segments)
+  const runs = selectionToRuns(selection).filter(run => run.every(wordIndex => words[wordIndex]))
+
+  if (!runs.length) {
+    return { OrigWords: '', Occurrence: DEFAULT_OCCURRENCE }
+  }
+
+  const runTexts = runs.map(run => run.map((wordIndex, i) => {
+    const separator = i < run.length - 1 ? getSeparator(segments, wordIndex) : ''
+    return words[wordIndex].text + separator
+  }).join(''))
+
+  // occurrence of the first run: count its matches up to where it starts
+  const verseTokens = getTokens(words)
+  const firstRun = runs[0]
+  const firstRunTokens = firstRun.flatMap(wordIndex => words[wordIndex].tokens)
+  const firstRunStart = verseTokens.findIndex(token => token.wordIndex === firstRun[0])
+  const occurrence = findTokenMatches(verseTokens, firstRunTokens)
+    .filter(start => start <= firstRunStart).length
+
+  return {
+    OrigWords: runTexts.join(GAP_SEPARATOR),
+    Occurrence: String(occurrence || 1),
+  }
+}
+
+/**
+ * Split an `OrigWords` value into the normalized tokens of each part. Parts
+ * are separated by "&" (an ellipsis counts as "&"); empty parts, such as
+ * while the user is still typing, are ignored.
+ * @param {string} origWords
+ * @return {string[][]}
+ */
+export function getQuoteParts(origWords = '') {
+  return origWords
+    .replace(/( ?(…|\.\.\.) ?)+/g, ' & ')
+    .split('&')
+    .map(part => normalizeString(part))
+    .filter(Boolean)
+    .map(part => part.split(' '))
+}
+
+/**
+ * Convert the tWL `OrigWords` and `Occurrence` values into a selection of
+ * words. The first part is found at its occurrence, and each later part at its
+ * first match after the part before it. An occurrence of -1 selects every
+ * occurrence of a quote without gaps.
+ * @param {string} origWords
+ * @param {string|number} occurrence
+ * @param {object[]} segments - from verseObjectsToSegments
+ * @return {{selection: number[], matched: boolean}} matched is false if the
+ *   quote is not in the verse; an empty quote counts as matched
+ */
+export function quoteToSelection(origWords, occurrence, segments) {
+  const parts = getQuoteParts(origWords)
+  if (!parts.length) {
+    return { selection: [], matched: true }
+  }
+
+  const notFound = { selection: [], matched: false }
+  // a new row may have no occurrence yet, so treat an empty one as the default
+  const isEmptyOccurrence = occurrence === undefined || occurrence === null || String(occurrence).trim() === ''
+  const occurrenceNumber = isEmptyOccurrence ? 1 : parseInt(occurrence, 10)
+  if (!Number.isInteger(occurrenceNumber) || occurrenceNumber === 0 || occurrenceNumber < -1) {
+    return notFound
+  }
+
+  const verseTokens = getTokens(getWords(segments))
+  const wordsInRange = (start, length) =>
+    verseTokens.slice(start, start + length).map(token => token.wordIndex)
+
+  const [firstPart, ...otherParts] = parts
+  const firstMatches = findTokenMatches(verseTokens, firstPart)
+
+  if (occurrenceNumber === -1 && !otherParts.length) {
+    if (!firstMatches.length) {
+      return notFound
+    }
+    const selection = firstMatches.flatMap(start => wordsInRange(start, firstPart.length))
+    return { selection: normalizeSelection(selection), matched: true }
+  }
+
+  const firstStart = firstMatches[occurrenceNumber === -1 ? 0 : occurrenceNumber - 1]
+  if (firstStart === undefined) {
+    return notFound
+  }
+
+  const selection = wordsInRange(firstStart, firstPart.length)
+  let next = firstStart + firstPart.length
+
+  for (const part of otherParts) {
+    const [start] = findTokenMatches(verseTokens, part, next)
+    if (start === undefined) {
+      return notFound
+    }
+    selection.push(...wordsInRange(start, part.length))
+    next = start + part.length
+  }
+
+  return { selection: normalizeSelection(selection), matched: true }
+}
+
+/**
+ * Add or remove one word.
+ * @param {number[]} selection
+ * @param {number} wordIndex
+ * @return {number[]}
+ */
+export function toggleWord(selection, wordIndex) {
+  return selection.includes(wordIndex)
+    ? selection.filter(index => index !== wordIndex)
+    : normalizeSelection([...selection, wordIndex])
+}
+
+/**
+ * Add every word from one index to another (for a mouse drag), in either order.
+ * @param {number[]} selection
+ * @param {number} fromWordIndex
+ * @param {number} toWordIndex
+ * @return {number[]}
+ */
+export function addWordRange(selection, fromWordIndex, toWordIndex) {
+  const start = Math.min(fromWordIndex, toWordIndex)
+  const end = Math.max(fromWordIndex, toWordIndex)
+  const range = Array.from({ length: end - start + 1 }, (_, i) => start + i)
+  return normalizeSelection([...selection, ...range])
+}

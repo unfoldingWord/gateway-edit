@@ -63,6 +63,7 @@ import useLexicon from '@hooks/useLexicon'
 import useWindowDimensions from '@hooks/useWindowDimensions'
 import { translate } from '@utils/lexiconHelpers'
 import { getBuildId } from '@utils/build'
+import { joinVerseObjects } from '@utils/origQuoteHelpers'
 import {getMonitor} from "@utils/monitor";
 import {AuthContext} from "@context/AuthContext";
 import ErrorPopup from "@components/ErrorPopUp";
@@ -548,6 +549,18 @@ function WorkspaceContainer() {
     useUserLocalStorage,
   }
 
+  // original-language verse(s) for the current reference, used by the tWL card to
+  // select OrigWords. Null until the original-language book has loaded.
+  const twlOriginalLanguageId = isNT(bookId) ? NT_ORIG_LANG : OT_ORIG_LANG
+  const twlOrigVerseObjects = useMemo(() => {
+    if (!originalScriptureBookObjects || originalScriptureBookObjects.fetchedBook !== bookId || !chapter || !verse) {
+      return null
+    }
+    const verses = getVersesForRef({ chapter, verse }, originalScriptureBookObjects, twlOriginalLanguageId)
+    const verseObjectsList = (verses || []).map(verseRef => verseRef?.verseData?.verseObjects).filter(Boolean)
+    return verseObjectsList.length ? joinVerseObjects(verseObjectsList) : null
+  }, [originalScriptureBookObjects, bookId, chapter, verse, twlOriginalLanguageId])
+
   const commonResourceCardConfigs = {
     appRef,
     authentication,
@@ -788,6 +801,8 @@ function WorkspaceContainer() {
       filePath: null,
       setCurrentCheck: setCurrentCheck,
       selectedQuote: selectedQuote,
+      origVerseObjects: twlOrigVerseObjects,
+      originalLanguageId: twlOriginalLanguageId,
       disableFilters: true,
       disableNavigation: true,
       hideMarkdownToggle: true,
