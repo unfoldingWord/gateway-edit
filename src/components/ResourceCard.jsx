@@ -78,11 +78,13 @@ export default function ResourceCard({
   mergeCheck,
   onMinimize,
   onResourceError,
+  onSaved,
   originalLanguageId,
   origVerseObjects,
   getOrigVerseObjectsForRef,
   owner,
   projectId,
+  reloadCount,
   resourceId,
   showSaveChangesPrompt,
   selectedQuote,
@@ -173,6 +175,8 @@ export default function ResourceCard({
     authentication,
     cardId: id,
     cardResourceId,
+    // each change re-checks which branches to read from, and so loads the resource again
+    checkForEditBranch: reloadCount,
     isObs,
     languageId,
     loggedInUser,
@@ -477,6 +481,7 @@ export default function ResourceCard({
     delay(500).then(() => {
       console.info('handleSaveEdit() Reloading resource')
       reloadResource()
+      onSaved?.(cardResourceId)
     })
   }
 
@@ -640,6 +645,10 @@ export default function ResourceCard({
       handleSaveEdit(tsvsObjectToFileString(newTsvs))
 
       if (items.length) setItemIndexPure(itemIndex + 1)
+      // tWL: the new row is selected, so show its tW article
+      if (cardResourceId === 'twl' && !isNewRowInDifferentRef) {
+        setCurrentCheck?.(getTwlCheck(row))
+      }
     } catch (error) {
       console.error(
         'Input reference in new row is not of type chapter:verse',
@@ -652,7 +661,13 @@ export default function ResourceCard({
     const newTsvs = onTsvDelete(itemIndex)
     handleSaveEdit(tsvsObjectToFileString(newTsvs))
     setIsTsvDeleteDialogOpen(false)
-    if (itemIndex !== 0) setItemIndexPure(itemIndex - 1)
+    const newItemIndex = (itemIndex !== 0) ? itemIndex - 1 : 0
+    if (itemIndex !== 0) setItemIndexPure(newItemIndex)
+    // tWL: another row is now selected, so show its tW article
+    const selectedRow = newTsvs?.[chapter]?.[verse]?.[newItemIndex]
+    if (cardResourceId === 'twl' && selectedRow) {
+      setCurrentCheck?.(getTwlCheck(selectedRow))
+    }
   }
 
   const { getTsvRow, onTsvAdd, onTsvDelete, onTsvEdit } = isResourceTsv
@@ -1230,6 +1245,8 @@ ResourceCard.propTypes = {
    *    isAccessError - is true if this was an error trying to access file and could likely be due to network connection problem
    *    resourceStatus - is object containing details about problems fetching resource */
   onResourceError: PropTypes.func,
+  /** called with the card's resource id after the card saves an edit */
+  onSaved: PropTypes.func,
   /** tWL and tN: language of the original-language verse ('hbo' or 'el-x-koine') */
   originalLanguageId: PropTypes.string,
   /** tWL and tN: verseObjects of the current original-language verse, used to select OrigWords / Quote */
@@ -1243,6 +1260,8 @@ ResourceCard.propTypes = {
   getOrigVerseObjectsForRef: PropTypes.func,
   owner: PropTypes.string.isRequired,
   projectId: PropTypes.string.isRequired,
+  /** load the resource again (and re-check its branches) each time this changes, e.g. after another card saved */
+  reloadCount: PropTypes.number,
   resourceId: PropTypes.string.isRequired,
   selectedQuote: PropTypes.object,
   setCurrentCheck: PropTypes.func,

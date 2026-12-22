@@ -583,6 +583,11 @@ function WorkspaceContainer() {
   // for GL quote suggestions; used only while it is the literal bible (ULT/GLT) of the current owner,
   // GL and book, since the user can switch that card to another bible
   const [literalCardBook, setLiteralCardBook] = useState(null)
+
+  // counts the tWL card's saves; the tW Article card loads its own copy of the tWL file, so it
+  // loads it again on each change to show added, deleted and changed rows
+  const [twlSaveCount, setTwlSaveCount] = useState(0)
+  const onTwlSaved = useCallback(() => setTwlSaveCount(count => count + 1), [])
   const literalBookObjects = useMemo(() => {
     const literalId = languageId === 'en' ? 'ult' : 'glt'
     const book = literalCardBook
@@ -870,6 +875,7 @@ function WorkspaceContainer() {
       getLexiconData,
       glQuoteHistory,
       glBooks: twlGlBooks,
+      onSaved: onTwlSaved,
       disableFilters: true,
       disableNavigation: true,
       hideMarkdownToggle: true,
@@ -887,6 +893,7 @@ function WorkspaceContainer() {
       resourceId: 'twl',
       projectId: bookId,
       filePath: null,
+      reloadCount: twlSaveCount,
       setCurrentCheck: setCurrentCheck,
       selectedQuote: selectedQuote,
       disableFilters: true,
