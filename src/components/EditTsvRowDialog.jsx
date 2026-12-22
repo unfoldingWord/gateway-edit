@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import PropTypes from 'prop-types'
 import { Button } from '@mui/material'
 import { AddRowForm, ModelessDialog } from 'scripture-tsv'
@@ -64,15 +64,21 @@ export default function EditTsvRowDialog({
   // enables Save, and it is passed to onSave
   const [glQuote, setGlQuote] = useState('')
 
-  // start from the row's current values each time the dialog opens or another row is edited
-  useEffect(() => {
+  // start from the row's current values each time the dialog opens or another row is edited.
+  // TRICKY: this is done while rendering, not in an effect, so the form never renders with the last
+  // edit's values: a dropdown field (an MUI Autocomplete, such as TWLink) reports the value it mounts
+  // with through onInputChange, which would put the last edit's value back after an effect reset it.
+  const valuesKey = `${!!open}|${row?.ID}`
+  const [loadedValuesKey, setLoadedValuesKey] = useState(null)
+  if (valuesKey !== loadedValuesKey) {
+    setLoadedValuesKey(valuesKey)
     if (open) {
       setValues(getEditableValues(row))
       setGlQuote('')
     } else {
       setIsQuoteSelectorOpen(false)
     }
-  }, [open, row?.ID]) // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   // fill the GL Quote with initialGlQuote when the dialog is shown (it may arrive later, once the literal
   // bible has loaded), but never overwrite what the user typed or cleared in the quote selector

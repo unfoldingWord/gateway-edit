@@ -35,7 +35,8 @@ export default function GlQuoteSuggestions({
   }
 
   return (
-    <Box sx={{ mb: 1 }}>
+    // mt: room for the GL Quote field's label, which sits above the field and was clipped
+    <Box sx={{ mt: '10px', mb: 1 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <TextField
           label={translate('quote_select.gl_quote')}
