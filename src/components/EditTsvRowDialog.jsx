@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react'
 import PropTypes from 'prop-types'
 import { Button } from '@mui/material'
 import { AddRowForm, ModelessDialog } from 'scripture-tsv'
-import { QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
+import { GlQuoteLine, QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
 import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts } from '@components/FieldCheckText'
 import { checkTags } from '@utils/twLinkHelpers'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
+import usePrefillGlQuote from '@hooks/usePrefillGlQuote'
 import { translate } from '@utils/lexiconHelpers'
 
 // columns that identify the row and are not edited here
@@ -59,7 +60,8 @@ export default function EditTsvRowDialog({
 }) {
   const [values, setValues] = useState({})
   const [isQuoteSelectorOpen, setIsQuoteSelectorOpen] = useState(false)
-  // GL Quote typed in the quote selector, for suggestions; saved with the row as a selection the user made
+  // the row's GL Quote: starts as initialGlQuote and follows the GL Quote in the quote selector; a change
+  // enables Save, and it is passed to onSave
   const [glQuote, setGlQuote] = useState('')
 
   // start from the row's current values each time the dialog opens or another row is edited
@@ -72,14 +74,19 @@ export default function EditTsvRowDialog({
     }
   }, [open, row?.ID]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // fill the GL Quote with initialGlQuote when the dialog is shown (it may arrive later, once the literal
+  // bible has loaded), but never overwrite what the user typed or cleared in the quote selector
+  const changeGlQuote = usePrefillGlQuote({
+    open: !!open && !!glQuoteHistory,
+    resetKey: row?.ID,
+    glQuote,
+    setGlQuote,
+    getCandidate: () => initialGlQuote,
+  })
+
   const openQuoteSelector = () => setIsQuoteSelectorOpen(true)
 
-  const save = () => {
-    if (glQuoteHistory && glQuote.trim()) {
-      glQuoteHistory.saveSelection(glQuote, values[quoteColumn], values.Occurrence, origVerseObjects)
-    }
-    onSave(values)
-  }
+  const save = () => onSave(values, { glQuote: glQuote.trim() })
 
   const changeValue = (column, value) => {
     setValues(prev => (prev[column] === value ? prev : { ...prev, [column]: value }))
@@ -118,7 +125,9 @@ export default function EditTsvRowDialog({
     return undefined
   }
 
-  const isChanged = Object.entries(values).some(([column, value]) => (row?.[column] ?? '') !== value)
+  const isGlQuoteChanged = !!glQuoteHistory && glQuote.trim() !== (initialGlQuote || '').trim()
+  const isChanged = isGlQuoteChanged ||
+    Object.entries(values).some(([column, value]) => (row?.[column] ?? '') !== value)
 
   return (
     <>
@@ -144,6 +153,9 @@ export default function EditTsvRowDialog({
           fieldAdornments={fieldAdornments}
           fieldHelperTexts={getHelperTexts()}
         />
+        {!!glQuoteHistory && canSelectOrigWords && (
+          <GlQuoteLine glQuote={glQuote} isChanged={isGlQuoteChanged} />
+        )}
       </ModelessDialog>
       {canSelectOrigWords && (
         <QuoteSelectionDialog
@@ -162,8 +174,7 @@ export default function EditTsvRowDialog({
           onBoundsChange={onQuoteSelectorBoundsChange}
           getLexiconData={getLexiconData}
           glQuote={glQuote}
-          initialGlQuote={initialGlQuote}
-          onGlQuoteChange={glQuoteHistory ? setGlQuote : undefined}
+          onGlQuoteChange={glQuoteHistory ? changeGlQuote : undefined}
           getSuggestions={glQuoteHistory
             ? (quote, segments) => glQuoteHistory.getSuggestions(quote, segments, reference)
             : undefined}
@@ -180,7 +191,8 @@ EditTsvRowDialog.propTypes = {
   row: PropTypes.object,
   title: PropTypes.string,
   onClose: PropTypes.func.isRequired,
-  /** called with the edited columns (all but Reference and ID) */
+  /** called with (values, { glQuote }): the edited columns (all but Reference and ID), and the row's GL
+   * Quote (with glQuoteHistory; changing it alone also enables Save) */
   onSave: PropTypes.func.isRequired,
   /** suggestions for columns, as from useAddTsv */
   columnsFilterOptions: PropTypes.object,

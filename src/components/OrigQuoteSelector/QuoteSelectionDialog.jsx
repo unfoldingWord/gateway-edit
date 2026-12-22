@@ -6,7 +6,6 @@ import {
   selectionToQuote,
   verseObjectsToSegments,
 } from '@utils/origQuoteHelpers'
-import usePrefillGlQuote from '@hooks/usePrefillGlQuote'
 import { translate } from '@utils/lexiconHelpers'
 import QuoteSelectionArea from './QuoteSelectionArea'
 import GlQuoteSuggestions from './GlQuoteSuggestions'
@@ -34,7 +33,6 @@ export default function QuoteSelectionDialog({
   onBoundsChange,
   getLexiconData,
   glQuote = '',
-  initialGlQuote = '',
   onGlQuoteChange,
   getSuggestions,
   suggestionsStatus = 'ready',
@@ -51,15 +49,6 @@ export default function QuoteSelectionDialog({
   const [suggestedFor, setSuggestedFor] = useState('')
   const [previewSelection, setPreviewSelection] = useState(null)
   const hasSuggestions = !!(onGlQuoteChange && getSuggestions)
-
-  // start an empty GL Quote with initialGlQuote when the selector opens (it may arrive later, once the
-  // literal bible has loaded), but never overwrite what the user typed or cleared
-  const changeGlQuote = usePrefillGlQuote({
-    open: !!open && hasSuggestions,
-    glQuote,
-    setGlQuote: onGlQuoteChange,
-    getCandidate: () => initialGlQuote,
-  })
 
   // another verse: the suggestions were for the old one
   useEffect(() => {
@@ -114,7 +103,7 @@ export default function QuoteSelectionDialog({
       {hasSuggestions && (
         <GlQuoteSuggestions
           glQuote={glQuote}
-          onGlQuoteChange={changeGlQuote}
+          onGlQuoteChange={onGlQuoteChange}
           status={suggestionsStatus}
           onRefresh={refreshSuggestions}
           suggestions={suggestions}
@@ -162,11 +151,8 @@ QuoteSelectionDialog.propTypes = {
   onBoundsChange: PropTypes.func,
   /** optional: shows each word's lexicon entry on hover */
   getLexiconData: PropTypes.func,
-  /** the GL Quote to make suggestions for (kept by the parent, to save with the row) */
+  /** the row's GL Quote, kept by the add/edit dialog: shown here and changed with onGlQuoteChange */
   glQuote: PropTypes.string,
-  /** fills an empty GL Quote when the selector opens: the item's GL Quote, or the literal-bible text
-   * aligned to its quote */
-  initialGlQuote: PropTypes.string,
   /** with getSuggestions: shows the GL Quote field and the suggestions */
   onGlQuoteChange: PropTypes.func,
   /** (glQuote, segments) => [{ selection, confidence, kinds }], best first */

@@ -47,11 +47,12 @@ import {
 import generateEditFilePath from '@utils/generateEditFilePath'
 import getSha from '@utils/getSha'
 import { StoreContext } from '@context/StoreContext'
-import { QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
+import { GlQuoteLine, QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
 import EditTsvRowDialog from '@components/EditTsvRowDialog'
 import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts } from '@components/FieldCheckText'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
 import useInitialGlQuote from '@hooks/useInitialGlQuote'
+import usePrefillGlQuote from '@hooks/usePrefillGlQuote'
 import { checkTags } from '@utils/twLinkHelpers'
 import { verseObjectsToSegments } from '@utils/origQuoteHelpers'
 import { translate } from '@utils/lexiconHelpers'
@@ -697,7 +698,8 @@ export default function ResourceCard({
   const quoteVerseObjects = tnRowVerseObjects || origVerseObjects
   const isOrigVerseLoaded = !!quoteVerseObjects?.length
   const [isQuoteSelectorOpen, setIsQuoteSelectorOpen] = useState(false)
-  // GL Quote typed in the selector, for suggestions; saved with the row as a selection the user made
+  // the new row's GL Quote: starts as its initial GL Quote and follows the GL Quote in the selector;
+  // saved with the row as a selection the user made
   const [addRowGlQuote, setAddRowGlQuote] = useState('')
   // tWL: the GL Quote the list shows for the row Add was clicked on
   const [addRowItemGlQuote, setAddRowItemGlQuote] = useState('')
@@ -795,13 +797,31 @@ export default function ResourceCard({
   }
 
   /**
-   * apply the edit dialog's changes to its row and save the file
+   * apply the edit dialog's changes to its row and save the file, and save the row's GL Quote with its
+   * quote for GL quote suggestions
    * @param {object} changes - edited columns
+   * @param {object} [extra]
+   * @param {string} [extra.glQuote] - the row's GL Quote from the dialog
    */
-  const saveEditedRow = (changes) => {
+  const saveEditedRow = (changes, { glQuote = '' } = {}) => {
     const rowIndex = editRowIndex
     const row = getTsvRow(rowIndex)
     if (!row) {
+      setEditRowIndex(null)
+      return
+    }
+    if (glQuoteHistory && glQuote && quoteColumn) {
+      const quote = changes[quoteColumn] ?? row[quoteColumn]
+      const occurrence = changes.Occurrence ?? row.Occurrence
+      // only a selection the user made: unchanged, it is the literal bible's own alignment (already used)
+      const isSelectionChanged = glQuote !== (editRowInitialGlQuote || '').trim() ||
+        quote !== row[quoteColumn] || String(occurrence) !== String(row.Occurrence)
+      if (isSelectionChanged) {
+        glQuoteHistory.saveSelection(glQuote, quote, occurrence, isTn ? editRowVerseObjects : origVerseObjects)
+      }
+    }
+    const isRowChanged = Object.entries(changes).some(([column, value]) => (row[column] ?? '') !== value)
+    if (!isRowChanged) { // only the GL Quote changed: nothing to write to the file
       setEditRowIndex(null)
       return
     }
@@ -873,6 +893,14 @@ export default function ResourceCard({
     itemGlQuote: addRowItemGlQuote,
     getAlignedGlQuote: () => glQuoteHistory?.getGlQuote(newRow?.[quoteColumn], newRow?.Occurrence, addRowReference),
   })
+  // fill the new row's GL Quote with it (it may arrive later, once the literal bible has loaded), but never
+  // overwrite what the user typed or cleared in the selector
+  const changeAddRowGlQuote = usePrefillGlQuote({
+    open: !!isAddRowDialogOpen && canSelectOrigWords && !!glQuoteHistory,
+    glQuote: addRowGlQuote,
+    setGlQuote: setAddRowGlQuote,
+    getCandidate: () => addRowInitialGlQuote,
+  })
   const openQuoteSelector = () => setIsQuoteSelectorOpen(true)
   const getAddRowSuggestions = glQuoteHistory
     ? (glQuote, segments) => glQuoteHistory.getSuggestions(glQuote, segments, addRowReference)
@@ -913,13 +941,21 @@ export default function ResourceCard({
 
   const TsvForm = isResourceTsv
     ? (
-        <AddRowForm
-          newRow={newRow}
-          changeRowValue={changeRowValue}
-          columnsFilterOptions={columnsFilterOptions}
-          fieldAdornments={fieldAdornments}
-          fieldHelperTexts={getAddRowHelperTexts()}
-        />
+        <>
+          <AddRowForm
+            newRow={newRow}
+            changeRowValue={changeRowValue}
+            columnsFilterOptions={columnsFilterOptions}
+            fieldAdornments={fieldAdornments}
+            fieldHelperTexts={getAddRowHelperTexts()}
+          />
+          {!!glQuoteHistory && canSelectOrigWords && (
+            <GlQuoteLine
+              glQuote={addRowGlQuote}
+              isChanged={addRowGlQuote.trim() !== (addRowInitialGlQuote || '').trim()}
+            />
+          )}
+        </>
       )
     : null
 
@@ -999,8 +1035,7 @@ export default function ResourceCard({
             onBoundsChange={setQuoteSelectorBounds}
             getLexiconData={getLexiconData}
             glQuote={addRowGlQuote}
-            initialGlQuote={addRowInitialGlQuote}
-            onGlQuoteChange={glQuoteHistory ? setAddRowGlQuote : undefined}
+            onGlQuoteChange={glQuoteHistory ? changeAddRowGlQuote : undefined}
             getSuggestions={getAddRowSuggestions}
             suggestionsStatus={glQuoteHistory?.status}
           />

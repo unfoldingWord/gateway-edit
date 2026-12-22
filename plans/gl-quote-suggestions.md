@@ -203,8 +203,11 @@ Implemented; unit tested; not yet tried in the browser.
       - The value is the item's current GL Quote: for tWL, the GL Quote the list shows for the row (for Add Row, the row Add was clicked on). If the item has none (always so for tN), it is the literal-bible text aligned to the row's quote.
       - The literal-bible lookup is `glQuoteHistory.getGlQuote(origWords, occurrence, reference)`. It uses translation-helps-rcl's `getAlignedTextFromBible` on the literal book, which is what the tWL list uses for its GL Quote column, so the two agree. It matches the quote's words and occurrence in the literal verse's `\zaln` milestones and needs nothing from the original-language verse. The occurrence must be passed as a string: a number matches nothing.
       - If the literal bible is still loading, it is tried again on each render until there is a value. After that it is kept until the dialog is shown again or another row is shown.
-      - `QuoteSelectionDialog` fills an empty GL Quote with `initialGlQuote` when it opens (`usePrefillGlQuote`), and never overwrites what the user typed or cleared while it is open.
-      - So the GL Quote is only set, and only saved to the history with the row, once the selector has been opened.
+      - **GL Quote kept by the add/edit dialog:** each dialog holds the row's GL Quote. It is filled with `initialGlQuote` when the dialog is shown, using `usePrefillGlQuote`, which never overwrites what the user typed or cleared. `QuoteSelectionDialog` shows that value and reports every change back with `onGlQuoteChange`.
+      - Both dialogs show it in a read-only "GL Quote" line (`GlQuoteLine`), marked when it differs from the initial value.
+      - **Edit:** a changed GL Quote alone enables Save. Save calls `onSave(values, { glQuote })`. `ResourceCard.saveEditedRow` saves it to the history only when the GL Quote, the quote or the Occurrence changed, because unchanged it is just the literal bible's own alignment. If only the GL Quote changed, the TSV file is not written.
+      - **Add:** the new row's GL Quote is saved to the history with the row.
+      - The GL Quote is not a TSV column; the tWL list's GL Quote column still comes from the literal bible.
       - Tests in `src/hooks/__tests__/useInitialGlQuote.spec.js` and `usePrefillGlQuote.spec.js`, with jsdom.
   - Tests: `glQuoteSuggester.spec.js` (13) and `glQuoteHistory.spec.js` (7).
 - **Not done yet:**

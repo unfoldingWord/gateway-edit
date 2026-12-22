@@ -252,6 +252,8 @@
   "quote_select.not_found"         : "The {{column}} text is not found in this verse.",
   "quote_select.gl_quote"          : "GL Quote",
   "quote_select.gl_quote_hint"     : "Gateway-language words to find in the original-language verse",
+  "quote_select.gl_quote_none"     : "none yet (open Select original words to add one)",
+  "quote_select.gl_quote_changed"  : "changed: saved with the row for suggestions",
   "quote_select.refresh_suggestions" : "Refresh Suggestions",
   "quote_select.refresh_hint"      : "Suggest original-language words for the GL Quote, and select the best one",
   "quote_select.refresh_needs_quote" : "Enter a GL Quote first",
