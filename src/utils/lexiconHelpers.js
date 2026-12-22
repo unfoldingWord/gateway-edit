@@ -23,14 +23,21 @@ export function getOriginalLanguageStr(isNT) {
 }
 
 /**
- * Searches for best lexicon for languageId and then looks for en if lexicon not found for languageId.  Looks for
- *    lexicons first in owner and then in unfoldingWord
- * @param {string} languageId
- * @param {string} server
- * @param {string} owner
- * @param {string} ref
+ * Searches for the best lexicon for languageId, falling back to en if none is found for languageId. Tries these
+ *    owner/language pairs in order and stops at the first whose repo has a json lexicon project (see
+ *    getLexiconData):
+ *    1. owner/languageId
+ *    2. unfoldingWord/languageId
+ *    3. test_org/languageId
+ *    4. owner/en
+ *    5. unfoldingWord/en
+ *    Some pairs are tried twice when owner is unfoldingWord or test_org. Logs an error if nothing is found.
+ * @param {string} languageId - language of the lexicon to look for
+ * @param {string} server - DCS server URL
+ * @param {string} owner - DCS organization to look in first
+ * @param {string} ref - branch or tag of the lexicon repo
  * @param {function} setLexConfig - for saving the found lexicon's configuration
- * @param {boolean} isNT
+ * @param {boolean} isNT - true for the Greek lexicon (ugl), false for the Hebrew lexicon (uhl)
  * @return {Promise<{owner, server, resourceId: string, httpConfig: {cache: {maxAge: number}, timeout: number}, lexiconPath: *, languageId}|null>}
  */
 export async function findBestLexicon(
@@ -48,6 +55,10 @@ export async function findBestLexicon(
     },
     {
       owner: 'unfoldingWord',
+      languageId,
+    },
+    {
+      owner: 'test_org',
       languageId,
     },
     // fall back to en as language
@@ -162,13 +173,16 @@ export async function fetchFromGlossesStore(glossesCachePath) {
 }
 
 /**
- * iterate through strongs numbers and extract glosses from lexicon repo zipped files
+ * iterate through strongs numbers and extract glosses from lexicon repo zipped files. An entry whose file can't
+ *    be read, isn't valid JSON or isn't a JSON object is skipped with a console warning, so one bad file doesn't
+ *    stop the other glosses from loading.
  * @param {string} lexRepoName - name of the current repo (e.g. 'en_ugl')
  * @param {object} origlangLexConfig - config data for current original language lexicon
  * @param {array} strongs - strongs numbers to look up
- * @param {object} lexiconGlosses - unzipped glosses
+ * @param {object} lexiconGlosses - glosses already extracted, keyed by lexicon entry id (e.g. 5 for G00050); new
+ *    glosses are added to it
  * @param {object} repoFiles - zipped files containing gloss data
- * @return {Promise<boolean>}
+ * @return {Promise<boolean>} true if any glosses were added
  */
 export async function extractGlossesFromRepoZip(
   lexRepoName,
@@ -197,12 +211,21 @@ export async function extractGlossesFromRepoZip(
           const fileObject = repoFiles[fullPath]
 
           if (fileObject) { // if strong number found
-            // eslint-disable-next-line no-await-in-loop
-            const fileData = await fileObject.async('string')
-            const gloss = JSON.parse(fileData)
-            gloss.repo = lexRepoName
-            lexiconGlosses[strong] = gloss
-            modified = true
+            try {
+              // eslint-disable-next-line no-await-in-loop
+              const fileData = await fileObject.async('string')
+              const gloss = JSON.parse(fileData)
+
+              if (gloss && (typeof gloss === 'object') && !Array.isArray(gloss)) {
+                gloss.repo = lexRepoName
+                lexiconGlosses[strong] = gloss
+                modified = true
+              } else {
+                console.warn(`extractGlossesFromRepoZip - ${fullPath} is not a JSON object, skipping`)
+              }
+            } catch (e) {
+              console.warn(`extractGlossesFromRepoZip - could not read ${fullPath}, skipping`, e)
+            }
           }
         }
       }

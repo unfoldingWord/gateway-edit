@@ -212,6 +212,7 @@ function WorkspaceContainer() {
     bookId,
     languageId,
     server,
+    owner,
   })
 
   /**
