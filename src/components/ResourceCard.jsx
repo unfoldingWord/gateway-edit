@@ -606,7 +606,8 @@ export default function ResourceCard({
     }
   }
 
-  const columnsFilter = ['Reference', 'Chapter', 'Verse', 'SupportReference'];
+  // columns whose edit/add fields get a dropdown of the values already used in the book
+  const columnsFilter = ['Reference', 'Chapter', 'Verse', 'SupportReference', 'TWLink'];
 
   // the file content after the last TSV edit, so an edit can be saved straight away
   const lastTsvContentRef = useRef(null)
