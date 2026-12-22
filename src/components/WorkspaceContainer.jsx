@@ -594,6 +594,17 @@ function WorkspaceContainer() {
     return isCurrentLiteral ? book.bookObjects : null
   }, [literalCardBook, owner, languageId, bookId])
 
+  // GL books for the tWL list's GL Quote column: the Literal Translation card's book, so the list agrees
+  // with the quote selector and follows the user's edit branch (null while it loads). If that card has
+  // been switched to another bible, leave it to translation-helps-rcl to load the GL bibles (from master).
+  const twlGlBooks = useMemo(() => {
+    const literalId = languageId === 'en' ? 'ult' : 'glt'
+    if (literalCardBook && literalCardBook.resourceId?.toLowerCase() !== literalId) {
+      return undefined
+    }
+    return literalBookObjects ? [literalBookObjects] : null
+  }, [literalCardBook, literalBookObjects, languageId])
+
   const glQuoteHistory = useGlQuoteHistory({
     username: loggedInUser,
     server,
@@ -858,6 +869,7 @@ function WorkspaceContainer() {
       originalLanguageId: twlOriginalLanguageId,
       getLexiconData,
       glQuoteHistory,
+      glBooks: twlGlBooks,
       disableFilters: true,
       disableNavigation: true,
       hideMarkdownToggle: true,

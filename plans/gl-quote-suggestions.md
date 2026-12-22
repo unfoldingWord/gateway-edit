@@ -190,6 +190,10 @@ Implemented; unit tested; not yet tried in the browser.
     - **Literal book:** it takes the literal book from the Literal Translation scripture card (`literalBookObjects`) and does no fetch of its own, so it follows the user's edit branch and edits made in the card.
       - single-scripture-rcl's `ScriptureCard` has a new optional `onBookLoaded({ cardNum, resourceId, owner, languageId, ref, bookId, bookObjects })` prop, called whenever the card's book loads or changes. Packed as `3.5.8-beta.7`.
       - `WorkspaceContainer` passes `onBookLoaded` to card 0 and uses the book only while it is the ULT/GLT of the current owner, GL and book, since the user can switch that card to another bible. If the card shows another bible, suggestions stay "loading".
+      - **tWL list GL Quote column:** it uses the same book. translation-helps-rcl `useContent`/`useExtraContent` take a new optional `glBooks` (packed as `3.6.11-beta.8`, with tests in `src/hooks/__tests__/useExtraContent.test.js`).
+        - Given an array, the list gets its GL quotes from those books and loads nothing itself. Given null, it shows no GL quotes yet. Undefined keeps the old behavior: it loads the GL bibles from `master`.
+        - `WorkspaceContainer` passes `twlGlBooks`: the literal card's book, null while it loads, or undefined if that card has been switched to another bible.
+        - Only the literal bible is given, so a row the ULT doesn't align no longer falls back to the UST, as it could when the GL bibles were loaded from the tW manifest's relations.
       - The suggester is built once per book. Edits made later reach the current verse's alignments and the GL Quote lookup, which read the card's latest book, but not the rest of the book's counts until the book is opened again.
     - Saves the book's tWL pairs when its SHA changed (DCS contents API).
     - Builds the suggester from: the current book's alignments; the aligner's saved counts, where the current book may count twice, as in the aligner; and every saved book's tWL pairs plus the user's selections.

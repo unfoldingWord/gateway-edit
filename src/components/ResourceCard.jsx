@@ -69,6 +69,7 @@ export default function ResourceCard({
   filePath,
   getLexiconData,
   glQuoteHistory,
+  glBooks,
   hideMarkdownToggle,
   id,
   initialFilters = null,
@@ -226,6 +227,7 @@ export default function ResourceCard({
     useUserLocalStorage,
     verse: _reference?.verse,
     viewMode,
+    glBooks,
   })
 
   useEffect(() => {
@@ -1233,6 +1235,9 @@ ResourceCard.propTypes = {
   origVerseObjects: PropTypes.array,
   /** tWL and tN: GL quote suggestions in the quote selector, from useGlQuoteHistory */
   glQuoteHistory: PropTypes.object,
+  /** tWL: the GL bibles' books for the list's GL Quote column (the Literal Translation card's book); null
+   * while loading, undefined to have translation-helps-rcl load them from master */
+  glBooks: PropTypes.array,
   /** tN: returns the original-language verseObjects for a Reference such as 1:3-4 (or null) */
   getOrigVerseObjectsForRef: PropTypes.func,
   owner: PropTypes.string.isRequired,
