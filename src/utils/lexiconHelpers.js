@@ -95,7 +95,15 @@ export async function findBestLexicon(
 }
 
 /**
- * fetch the lexicon repo data
+ * manifest project formats accepted for a lexicon (compared in lower case)
+ * @type {string[]}
+ */
+const LEXICON_FORMATS = ['json', 'application/json']
+
+/**
+ * fetch the lexicon repo data. The repo is accepted only if its manifest has a project whose identifier
+ *   is the lexicon resource id (ugl or uhl) and whose format is one of LEXICON_FORMATS
+ *   ('json' or 'application/json').
  * @param {string} languageId
  * @param {object} httpConfig
  * @param {string} server
@@ -135,7 +143,9 @@ export async function getLexiconData(
   }
 
   if (results?.manifest) {
-    const lexicon = results?.manifest?.projects?.find(item => ((item.identifier === resourceId) && (item.format === 'json')))
+    const lexicon = results?.manifest?.projects?.find(item => (
+      (item.identifier === resourceId) && LEXICON_FORMATS.includes(item.format?.toLowerCase())
+    ))
 
     if (lexicon) {
       let lexiconPath = lexicon?.path
