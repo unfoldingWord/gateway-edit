@@ -579,6 +579,21 @@ function WorkspaceContainer() {
   }, [originalScriptureBookObjects, bookId, twlOriginalLanguageId])
 
   // original-language suggestions for a GL quote in the quote selector (plans/gl-quote-suggestions.md)
+  // the book the Literal Translation card has loaded (from the user's edit branch when there is one),
+  // for GL quote suggestions; used only while it is the literal bible (ULT/GLT) of the current owner,
+  // GL and book, since the user can switch that card to another bible
+  const [literalCardBook, setLiteralCardBook] = useState(null)
+  const literalBookObjects = useMemo(() => {
+    const literalId = languageId === 'en' ? 'ult' : 'glt'
+    const book = literalCardBook
+    const isCurrentLiteral = !!book?.bookObjects &&
+      book.resourceId?.toLowerCase() === literalId &&
+      book.owner?.toLowerCase() === owner?.toLowerCase() &&
+      book.languageId === languageId &&
+      book.bookId?.toLowerCase() === bookId?.toLowerCase()
+    return isCurrentLiteral ? book.bookObjects : null
+  }, [literalCardBook, owner, languageId, bookId])
+
   const glQuoteHistory = useGlQuoteHistory({
     username: loggedInUser,
     server,
@@ -588,6 +603,7 @@ function WorkspaceContainer() {
     bookId,
     isNewTestament: isNT(bookId),
     isOrigBookLoaded: !!originalScriptureBookObjects && originalScriptureBookObjects.fetchedBook === bookId,
+    literalBookObjects,
     getOrigVerseObjectsForRef,
     token: authentication?.token?.sha1,
   })
@@ -762,6 +778,7 @@ function WorkspaceContainer() {
         originalLanguageOwner: scriptureOwner,
       },
       ...commonScriptureCardConfigs,
+      onBookLoaded: setLiteralCardBook,
     }
 
   const cards = [

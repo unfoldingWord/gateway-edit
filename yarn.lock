@@ -12144,9 +12144,9 @@ simple-swizzle@^0.2.2:
   dependencies:
     is-arrayish "^0.3.1"
 
-"single-scripture-rcl@file:../single-scripture-rcl/single-scripture-rcl-v3.5.8-beta.6.tgz":
-  version "3.5.8-beta.6"
-  resolved "file:../single-scripture-rcl/single-scripture-rcl-v3.5.8-beta.6.tgz#d265d4613865e8ff49ed6fdf4949f0f70ff6ca8c"
+"single-scripture-rcl@file:../single-scripture-rcl/single-scripture-rcl-v3.5.8-beta.7.tgz":
+  version "3.5.8-beta.7"
+  resolved "file:../single-scripture-rcl/single-scripture-rcl-v3.5.8-beta.7.tgz#56098bbf60e49e5e2c5af7c35dca4875246ea26a"
   dependencies:
     "@react-hookz/deep-equal" "^1.0.4"
     "@types/react" "^17.0.0"

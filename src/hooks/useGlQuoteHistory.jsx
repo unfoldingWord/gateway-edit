@@ -2,10 +2,9 @@ import {
   useCallback, useEffect, useRef, useState,
 } from 'react'
 import localforage from 'localforage'
-import { loadGlBible } from 'translation-helps-rcl'
+import { getAlignedTextFromBible } from 'translation-helps-rcl'
 import { Suggester } from 'enhanced-word-aligner-rcl'
-import { HTTP_CONFIG } from '@common/constants'
-import { GlQuoteSuggester, getAlignedGlQuote, toSourceToken } from '@utils/glQuoteSuggester'
+import { GlQuoteSuggester, toSourceToken } from '@utils/glQuoteSuggester'
 import {
   GlQuoteHistory,
   getGlQuoteHistoryName,
@@ -69,10 +68,13 @@ async function fetchTwlFile({
  * @param {string} params.server
  * @param {string} params.owner
  * @param {string} params.languageId - the GL
- * @param {string} params.appRef - branch or tag of the resources
+ * @param {string} params.appRef - branch or tag of the resources (for the tWL file)
  * @param {string} params.bookId
  * @param {boolean} params.isNewTestament
  * @param {boolean} params.isOrigBookLoaded - the original-language book is loaded
+ * @param {object} params.literalBookObjects - the current book of the literal bible ({ chapters }), as
+ *    the Literal Translation card has loaded it (from the user's edit branch when there is one, and
+ *    with verses edited in the card); null until it is loaded
  * @param {function} params.getOrigVerseObjectsForRef - (reference) => original-language verseObjects
  * @param {string} [params.token] - DCS token
  * @return {{
@@ -90,36 +92,20 @@ export default function useGlQuoteHistory({
   bookId,
   isNewTestament,
   isOrigBookLoaded,
+  literalBookObjects,
   getOrigVerseObjectsForRef,
   token,
 }) {
   const literalId = languageId === 'en' ? 'ult' : 'glt'
   const bookKey = (enabled && server && owner && languageId && bookId) ? `${server}|${owner}|${languageId}|${literalId}|${appRef}|${bookId}` : ''
-  const [literalBook, setLiteralBook] = useState({ key: '', chapters: null })
   const [state, setState] = useState({ status: 'idle', suggester: null })
   const historyRef = useRef(null)
   const getOrigRef = useRef(getOrigVerseObjectsForRef)
   getOrigRef.current = getOrigVerseObjectsForRef
 
-  // the current book of the literal bible
-  useEffect(() => {
-    if (!bookKey) {
-      return undefined
-    }
-    let cancelled = false
-    const config = { ...HTTP_CONFIG, server }
-    loadGlBible(owner, `${languageId}_${literalId}`, config, appRef || 'master', { projectId: bookId, bookId })
-      .then(bible => !cancelled && setLiteralBook({ key: bookKey, chapters: bible?.json?.chapters || null }))
-      .catch(error => {
-        console.warn(`useGlQuoteHistory - could not load ${languageId}_${literalId} ${bookId}`, error)
-        !cancelled && setLiteralBook({ key: bookKey, chapters: null })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [bookKey]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const chapters = literalBook.key === bookKey ? literalBook.chapters : null
+  // the current book of the literal bible, from the Literal Translation card (no fetch of its own, so
+  // it follows the user's edit branch and edits made in the card)
+  const chapters = (bookKey && literalBookObjects?.chapters) || null
 
   /** the literal-bible verse of a single-verse reference such as 1:3 (null for ranges and intros) */
   const getLiteralVerseObjects = useCallback((reference) => {
@@ -127,8 +113,10 @@ export default function useGlQuoteHistory({
     return (/^\d+$/.test(chapter || '') && /^\d+$/.test(verse || '')) ? chapters?.[chapter]?.[verse]?.verseObjects || null : null
   }, [chapters])
 
-  // build the suggester once the literal and original books are loaded
-  const isLiteralLoaded = !!bookKey && literalBook.key === bookKey
+  // build the suggester once the literal and original books are loaded. It is built once per book: the
+  // book-wide alignments are taken as they are then, but the current verse's own alignments, and the
+  // GL Quote lookup, always use the card's latest book (getLiteralVerseObjects)
+  const isLiteralLoaded = !!chapters
   useEffect(() => {
     if (!isLiteralLoaded || !isOrigBookLoaded || !username) {
       return undefined
@@ -187,7 +175,7 @@ export default function useGlQuoteHistory({
     return () => {
       cancelled = true
     }
-  }, [isLiteralLoaded, isOrigBookLoaded, username, isNewTestament]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bookKey, isLiteralLoaded, isOrigBookLoaded, username, isNewTestament]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * original-language suggestions for a GL quote, best first
@@ -204,25 +192,24 @@ export default function useGlQuoteHistory({
   }, [state.suggester, isLiteralLoaded, getLiteralVerseObjects])
 
   /**
-   * the literal-bible text aligned to a quote, to start the GL Quote field with
-   * @param {string} origWords
-   * @param {string} occurrence
-   * @param {object[]} segments
-   * @param {string} reference
-   * @return {string}
+   * the GL phrase that the literal bible (ULT/GLT) aligns to an original-language quote, to start the GL
+   * Quote field with. It is looked up in the literal bible's own alignments (the \\zaln milestones), by the
+   * quote's words and occurrence, the same way the tWL list fills its GL Quote column.
+   * @param {string} origWords - the original-language quote (tWL OrigWords, tN Quote)
+   * @param {string|number} occurrence
+   * @param {string} reference - a single verse such as 1:3 (ranges and intros give '')
+   * @return {string} '' when not found, or while the literal bible is loading
    */
-  const getGlQuote = useCallback((origWords, occurrence, segments, reference) => {
-    const literal = getLiteralVerseObjects(reference)
-    if (!origWords || !literal || !segments?.length) {
+  const getGlQuote = useCallback((origWords, occurrence, reference) => {
+    const [chapter, verse] = (reference || '').split(':')
+    if (!origWords || !occurrence || !getLiteralVerseObjects(reference)) {
       return ''
     }
-    const { selection, matched } = quoteToSelection(origWords, occurrence, segments)
-    if (!matched) {
-      return ''
-    }
-    const words = getWords(segments)
-    return getAlignedGlQuote(selection.map(index => toSourceToken(words[index].wordObject || {}, words[index].text)), literal)
-  }, [getLiteralVerseObjects])
+    // the occurrence is compared as a string (as the TSV has it), the same as the tWL list does
+    const contextId = { reference: { chapter, verse }, quote: origWords, occurrence: String(occurrence).trim() }
+    const alignedText = getAlignedTextFromBible(contextId, chapters);
+    return (alignedText || '').trim()
+  }, [chapters, getLiteralVerseObjects])
 
   /**
    * remembers the original words the user chose for a GL quote

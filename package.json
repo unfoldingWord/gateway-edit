@@ -78,7 +78,7 @@
     "resource-workspace-rcl": "2.1.4",
     "scripture-resources-rcl": "6.6.2",
     "scripture-tsv": "/Users/blm0/Development/RCL/scripture-tsv/scripture-tsv-1.2.1-beta.7.tgz",
-    "single-scripture-rcl": "/Users/blm0/Development/RCL/single-scripture-rcl/single-scripture-rcl-v3.5.8-beta.6.tgz",
+    "single-scripture-rcl": "/Users/blm0/Development/RCL/single-scripture-rcl/single-scripture-rcl-v3.5.8-beta.7.tgz",
     "string-punctuation-tokenizer": "^2.2.0",
     "tailwindcss": "^2.0.4",
     "tc-ui-toolkit": "5.3.3",

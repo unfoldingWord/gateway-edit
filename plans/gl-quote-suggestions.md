@@ -187,7 +187,10 @@ Implemented; unit tested; not yet tried in the browser.
     - It imports `normalizeTarget`/`sourceKeys` from `enhanced-word-aligner-rcl/dist/suggester/LookupSuggester`, not the package index, so Jest can load them. `jest.config.js` now transforms that folder (`transformIgnorePatterns`).
   - `src/utils/glQuoteHistory.js`: `GlQuoteHistory` (per-book tWL pairs keyed by SHA, plus the user's selections, per user, GL and testament, in IndexedDB `gl-quote-history`), `makeTwlQuotePairs`, `parseTsv`.
   - `src/hooks/useGlQuoteHistory.jsx`:
-    - Loads the literal book (`loadGlBible` from translation-helps-rcl).
+    - **Literal book:** it takes the literal book from the Literal Translation scripture card (`literalBookObjects`) and does no fetch of its own, so it follows the user's edit branch and edits made in the card.
+      - single-scripture-rcl's `ScriptureCard` has a new optional `onBookLoaded({ cardNum, resourceId, owner, languageId, ref, bookId, bookObjects })` prop, called whenever the card's book loads or changes. Packed as `3.5.8-beta.7`.
+      - `WorkspaceContainer` passes `onBookLoaded` to card 0 and uses the book only while it is the ULT/GLT of the current owner, GL and book, since the user can switch that card to another bible. If the card shows another bible, suggestions stay "loading".
+      - The suggester is built once per book. Edits made later reach the current verse's alignments and the GL Quote lookup, which read the card's latest book, but not the rest of the book's counts until the book is opened again.
     - Saves the book's tWL pairs when its SHA changed (DCS contents API).
     - Builds the suggester from: the current book's alignments; the aligner's saved counts, where the current book may count twice, as in the aligner; and every saved book's tWL pairs plus the user's selections.
     - Exposes `status`, `getSuggestions`, `getGlQuote`, `saveSelection` and `clearHistory`.
@@ -196,12 +199,13 @@ Implemented; unit tested; not yet tried in the browser.
     - `OrigQuoteSelector/GlQuoteSuggestions.jsx` has the GL Quote field, the Refresh Suggestions button (disabled when the field is empty or the history is still loading, with a tooltip saying why), and the list with confidence bars, APPLY buttons, hover preview and an out-of-date note.
     - `QuoteSelectionDialog` holds the suggestions. Refresh replaces the selection with the top one.
     - `ResourceCard` (Add Row) and `EditTsvRowDialog` keep the GL Quote and save the selection when the row is added or saved.
-    - **Prefill:** when the Add Row or Edit Row dialog opens, the GL Quote is filled in (`usePrefillGlQuote`).
-      - **tWL:** the GL Quote the list shows for the row comes first, passed in as the initial value. For Add Row that is the row Add was clicked on (`addRowInitialGlQuote`); for Edit Row it is the edited row (`initialGlQuote` prop).
-      - **Otherwise:** the literal-bible text aligned to the row's quote is used. This is always the case for tN.
-      - It keeps trying on each render until there is a value (the literal book may still be loading), and stops once the user changes the field, so what they type or clear is never overwritten.
-      - The edit dialog reads the quote from the `row` prop, because the form values are set after the first render and would still hold the previous row.
-      - Tests in `src/hooks/__tests__/usePrefillGlQuote.spec.js`, with jsdom.
+    - **Initial GL Quote:** when a tWL or tN add/edit dialog is shown, `ResourceCard` works out `initialGlQuote` (`useInitialGlQuote`) and passes it in (to `EditTsvRowDialog` for edit, which passes it on, and to `QuoteSelectionDialog`).
+      - The value is the item's current GL Quote: for tWL, the GL Quote the list shows for the row (for Add Row, the row Add was clicked on). If the item has none (always so for tN), it is the literal-bible text aligned to the row's quote.
+      - The literal-bible lookup is `glQuoteHistory.getGlQuote(origWords, occurrence, reference)`. It uses translation-helps-rcl's `getAlignedTextFromBible` on the literal book, which is what the tWL list uses for its GL Quote column, so the two agree. It matches the quote's words and occurrence in the literal verse's `\zaln` milestones and needs nothing from the original-language verse. The occurrence must be passed as a string: a number matches nothing.
+      - If the literal bible is still loading, it is tried again on each render until there is a value. After that it is kept until the dialog is shown again or another row is shown.
+      - `QuoteSelectionDialog` fills an empty GL Quote with `initialGlQuote` when it opens (`usePrefillGlQuote`), and never overwrites what the user typed or cleared while it is open.
+      - So the GL Quote is only set, and only saved to the history with the row, once the selector has been opened.
+      - Tests in `src/hooks/__tests__/useInitialGlQuote.spec.js` and `usePrefillGlQuote.spec.js`, with jsdom.
   - Tests: `glQuoteSuggester.spec.js` (13) and `glQuoteHistory.spec.js` (7).
 - **Not done yet:**
   - A way to see and clear the saved history in the UI (`clearHistory` exists, but no button).
