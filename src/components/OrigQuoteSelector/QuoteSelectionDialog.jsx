@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import PropTypes from 'prop-types'
-import { ModelessDialog } from 'scripture-tsv'
+import { ModelessDialog } from 'uw-scripture-tsv'
 import {
   quoteToSelection,
   selectionToQuote,

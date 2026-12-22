@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import PropTypes from 'prop-types'
 import { Button } from '@mui/material'
-import { AddRowForm, ModelessDialog } from 'scripture-tsv'
+import { AddRowForm, ModelessDialog } from 'uw-scripture-tsv'
 import { GlQuoteLine, QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
 import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts } from '@components/FieldCheckText'
 import { checkTags } from '@utils/twLinkHelpers'

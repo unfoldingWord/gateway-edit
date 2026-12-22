@@ -32,7 +32,7 @@ import {
   AddRowForm,
   DeleteRowButton,
   DeleteRowDialog
-} from 'scripture-tsv'
+} from 'uw-scripture-tsv'
 const { getChapterVerse } = tsvRowUtils
 const { tsvsObjectToFileString } = tsvDataActions
 import { getPatch, useEdit } from 'gitea-react-toolkit'

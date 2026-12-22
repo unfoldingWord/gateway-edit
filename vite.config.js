@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
     ['VITE_USE_LOCAL_SCRIPTURE_RCL', 'single-scripture-rcl'],
     ['VITE_USE_LOCAL_GITEA_TOOLKIT', 'gitea-react-toolkit'],
     ['VITE_USE_LOCAL_SCRIPTURE_RESOURCES_RCL', 'scripture-resources-rcl'],
-    ['VITE_USE_LOCAL_SCRIPTURE_TSV', 'scripture-tsv'],
+    ['VITE_USE_LOCAL_SCRIPTURE_TSV', 'uw-scripture-tsv'],
   ].filter(([flag]) => env[flag] === 'true')
     .map(([, repo]) => path.resolve(__dirname, '..', repo, 'src') + path.sep)
   const isLocalRepoJs = (id) => id.endsWith('.js') && localRepos.some(dir => id.startsWith(dir))
@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
             console.log('\x1b[33m%s\x1b[0m', '⚠️  Using local scripture-resources-rcl from ../scripture-resources-rcl/src');
           }
           if (env.VITE_USE_LOCAL_SCRIPTURE_TSV === 'true') {
-            console.log('\x1b[33m%s\x1b[0m', '⚠️  Using local scripture-tsv from ../scripture-tsv/src');
+            console.log('\x1b[33m%s\x1b[0m', '⚠️  Using local uw-scripture-tsv from ../uw-scripture-tsv/src');
           }
         }
       }
@@ -69,9 +69,9 @@ export default defineConfig(({ mode }) => {
         'scripture-resources-rcl': env.VITE_USE_LOCAL_SCRIPTURE_RESOURCES_RCL === 'true'
           ? path.resolve(__dirname, '../scripture-resources-rcl/src')
           : 'scripture-resources-rcl',
-        'scripture-tsv': env.VITE_USE_LOCAL_SCRIPTURE_TSV === 'true'
-          ? path.resolve(__dirname, '../scripture-tsv/src')
-          : 'scripture-tsv',
+        'uw-scripture-tsv': env.VITE_USE_LOCAL_SCRIPTURE_TSV === 'true'
+          ? path.resolve(__dirname, '../uw-scripture-tsv/src')
+          : 'uw-scripture-tsv',
         '@': path.resolve(__dirname, './src'),
         '@components': path.resolve(__dirname, './src/components'),
         '@context': path.resolve(__dirname, './src/context'),

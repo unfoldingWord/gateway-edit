@@ -4,7 +4,7 @@
 # (their src folders in sibling directories, e.g. ../translation-helps-rcl/src).
 #
 # Usage: ./scripts/use-local-deps.sh                 # every local repo that is installed
-#        ./scripts/use-local-deps.sh scripture-tsv   # only the repos named
+#        ./scripts/use-local-deps.sh uw-scripture-tsv   # only the repos named
 #
 # A repo is used only if its folder has node_modules (its own dependencies are
 # resolved from there), so run yarn/pnpm install in a sibling repo first.
@@ -18,7 +18,7 @@ REPOS=(
   "single-scripture-rcl:VITE_USE_LOCAL_SCRIPTURE_RCL"
   "gitea-react-toolkit:VITE_USE_LOCAL_GITEA_TOOLKIT"
   "scripture-resources-rcl:VITE_USE_LOCAL_SCRIPTURE_RESOURCES_RCL"
-  "scripture-tsv:VITE_USE_LOCAL_SCRIPTURE_TSV"
+  "uw-scripture-tsv:VITE_USE_LOCAL_SCRIPTURE_TSV"
 )
 
 is_requested() {
