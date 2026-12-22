@@ -163,13 +163,62 @@ export async function getLexiconData(
   return null
 }
 
+/**
+ * save the glosses extracted from a lexicon in IndexedDB (gloss-store)
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @param {object} data - glosses keyed by lexicon entry id
+ * @return {Promise<void>}
+ */
 export async function saveToGlossesStore(glossesCachePath, data) {
   await GlossesStore.setItem(glossesCachePath, data)
 }
 
+/**
+ * get the glosses extracted from a lexicon from IndexedDB (gloss-store)
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @return {Promise<object|null>} glosses keyed by lexicon entry id, or null if none are stored
+ */
 export async function fetchFromGlossesStore(glossesCachePath) {
   const data = await GlossesStore.getItem(glossesCachePath)
   return data
+}
+
+/**
+ * key in gloss-store of the repo `updated_at` of the lexicon zip that the stored glosses came from
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @return {string}
+ */
+function getLexiconUpdatedAtKey(glossesCachePath) {
+  return `${glossesCachePath}|updated_at`
+}
+
+/**
+ * get the repo `updated_at` (from the DCS API) of the lexicon zip that is stored, saved by saveLexiconUpdatedAt()
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @return {Promise<string|null>} null if not saved (e.g. the zip was stored before this was added)
+ */
+export async function fetchLexiconUpdatedAt(glossesCachePath) {
+  return GlossesStore.getItem(getLexiconUpdatedAtKey(glossesCachePath))
+}
+
+/**
+ * save the repo `updated_at` (from the DCS API) of the lexicon zip that was just stored
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @param {string} updatedAt - repo `updated_at`, e.g. '2026-11-25T21:50:37Z'
+ * @return {Promise<void>}
+ */
+export async function saveLexiconUpdatedAt(glossesCachePath, updatedAt) {
+  await GlossesStore.setItem(getLexiconUpdatedAtKey(glossesCachePath), updatedAt)
+}
+
+/**
+ * remove the glosses extracted from a lexicon, and its saved `updated_at`, from IndexedDB (gloss-store)
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @return {Promise<void>}
+ */
+export async function removeFromGlossesStore(glossesCachePath) {
+  await GlossesStore.removeItem(glossesCachePath)
+  await GlossesStore.removeItem(getLexiconUpdatedAtKey(glossesCachePath))
 }
 
 /**

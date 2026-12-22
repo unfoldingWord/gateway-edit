@@ -13,8 +13,11 @@ import { delay } from '@utils/resources'
 import {
   extractGlossesFromRepoZip,
   fetchFromGlossesStore,
+  fetchLexiconUpdatedAt,
   getOriginalLanguageStr,
   findBestLexicon,
+  removeFromGlossesStore,
+  saveLexiconUpdatedAt,
   saveToGlossesStore,
 } from '@utils/lexiconHelpers'
 
@@ -28,9 +31,10 @@ import {
  *       greekLexConfig / hebrewLexConfig.
  *    2. read repo: useRepository() (gitea-react-toolkit) reads the repo for the current testament's config
  *       from the DCS API and passes it to onRepository(), which saves it in `repository`.
- *    3. download: loadLexiconDataForRepo() checks whether the repo zip is already in IndexedDB (zip-store);
- *       if not, it downloads it with lexiconProps.actions.storeZip(). It then loads the glosses already
- *       extracted from the gloss cache and sets lexCacheInit.
+ *    3. download: loadLexiconDataForRepo() checks whether the repo zip is already in IndexedDB (zip-store) and
+ *       is up to date (the repo's `updated_at` from DCS matches the one saved with it); if not, it removes the
+ *       old zip and glosses and downloads the zip with lexiconProps.actions.storeZip(). It then loads the
+ *       glosses already extracted from the gloss cache and sets lexCacheInit.
  *    4. glosses: fetchGlossesForVerse() saves the Strong's numbers of the current verse, and
  *       fetchGlossesForStrongsNumbers() extracts their glosses from the stored zip into lexiconGlossesRef
  *       and the gloss cache. getLexiconData() then reads them from lexiconGlossesRef.
@@ -39,7 +43,7 @@ import {
  *    - zip-store: the lexicon repo zips, keyed by `server/owner/repo/archive/branch.zip`
  *      (managed by gitea-react-toolkit)
  *    - gloss-store: the glosses extracted so far, keyed by `server/owner/languageId_resourceId/ref`
- *      (see getGlossesCachePath)
+ *      (see getGlossesCachePath), and the repo `updated_at` of the stored zip, under that key + `|updated_at`
  *
  * @param {object} props
  * @param {string} props.bookId - current book id (e.g. 'tit'), used to select the NT or OT lexicon
@@ -474,10 +478,13 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
   // finishes, so a repo that arrived during an earlier load is still loaded.
   useEffect(() => {
     /**
-     * make sure the lexicon repo zip is in IndexedDB (zip-store): if it is not, download it with
-     *    lexiconProps.actions.storeZip(), which gets `<server>/<owner>/<repo>/archive/<branch>.zip`. Then load the
-     *    glosses already in the gloss cache and set lexCacheInit. Sets the lexicon error if the zip could not
-     *    be loaded. Does nothing while a load is in progress, before the repo is read, if the repo is not the
+     * make sure an up-to-date lexicon repo zip is in IndexedDB (zip-store), then load the glosses already in the
+     *    gloss cache and set lexCacheInit. Sets the lexicon error if the zip could not be loaded.
+     *    - outdated: if the repo's `updated_at` (from the DCS API, read fresh by useRepository) differs from the
+     *      one saved when the zip was stored, or none was saved, the stored zip and the glosses extracted from it
+     *      are removed so they are loaded again. If the repo has no `updated_at`, the stored zip is kept.
+     *    - download: if the zip is not stored, it is downloaded with lexiconProps.actions.storeZip(), which gets
+     *      `<server>/<owner>/<repo>/archive/<branch>.zip`, and the repo's `updated_at` is saved with it. Does nothing while a load is in progress, before the repo is read, if the repo is not the
      *    current lexicon repo, or if this repo was already loaded. If the lexicon changes during the load, its
      *    results are dropped.
      * @return {Promise<void>}
@@ -493,6 +500,20 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
         try {
           // console.log(`useLexicon.loadLexiconDataForRepo: fetching glosses`)
           setFetchingLexicon(true)
+          const updatedAt = repository.updated_at || null
+          let lexiconRepoCached = await isLexiconRepoCached()
+          const storedUpdatedAt = updatedAt ? await fetchLexiconUpdatedAt(loadLexKey) : null
+
+          if (updatedAt && (storedUpdatedAt !== updatedAt)) { // lexicon changed on DCS since the zip was stored
+            console.log(`useLexicon.loadLexiconDataForRepo: ${loadLexKey} updated ${updatedAt}, stored from ${storedUpdatedAt}, loading again`)
+            await removeFromGlossesStore(loadLexKey) // glosses extracted from the old zip
+
+            if (lexiconRepoCached) {
+              await lexiconProps?.actions?.removeZip()
+              lexiconRepoCached = false
+            }
+          }
+
           let lexiconWords = await fetchFromGlossesStore(loadLexKey)
 
           if (!lexiconWords) {
@@ -500,8 +521,6 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
           } else {
             // console.log(`useLexicon.loadLexiconDataForRepo: ${getGlossesCachePath()} cached lexicon words length`, Object.keys(lexiconWords).length)
           }
-
-          let lexiconRepoCached = await isLexiconRepoCached()
 
           if (lexiconRepoCached) {
             // console.log(`useLexicon.loadLexiconDataForRepo: lexicon zip already loaded`)
@@ -511,6 +530,10 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
             await lexiconProps?.actions?.storeZip()
             // verify that zip file is loaded
             lexiconRepoCached = await isLexiconRepoCached()
+
+            if (lexiconRepoCached && updatedAt) {
+              await saveLexiconUpdatedAt(loadLexKey, updatedAt)
+            }
           }
 
           if (lexKeyRef.current !== loadLexKey) {

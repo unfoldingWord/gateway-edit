@@ -37,9 +37,13 @@ Both stores are in IndexedDB, so they survive page reloads.
 | Store | What | Key | Managed by |
 |---|---|---|---|
 | `zip-store` | the downloaded lexicon repo zip (raw `ArrayBuffer`) | `<server>/<owner>/<repo>/archive/<branch>.zip` (`zipUri()`) | gitea-react-toolkit |
-| `gloss-store` | glosses extracted so far, as parsed objects keyed by entry id | `<server>/<owner>/<languageId>_<resourceId>/<ref>` (`getGlossesCachePath()`) | `saveToGlossesStore()` / `fetchFromGlossesStore()` in `lexiconHelpers.js` |
+| `gloss-store` | glosses extracted so far, as parsed objects keyed by entry id | `<server>/<owner>/<languageId>_<resourceId>/<ref>` (`getGlossesCachePath()`) | `saveToGlossesStore()` / `fetchFromGlossesStore()` / `removeFromGlossesStore()` in `lexiconHelpers.js` |
+| `gloss-store` | the repo's `updated_at` (from the DCS API) when its zip was downloaded | the key above + `\|updated_at` | `saveLexiconUpdatedAt()` / `fetchLexiconUpdatedAt()` in `lexiconHelpers.js` |
 
 In memory, the glosses loaded so far are kept in `lexiconGlossesRef.current` in `useLexicon`.
+
+The stored zip and glosses are kept until the lexicon repo changes on DCS (see "Keeping the zip up to date" in
+step 3), or until the browser's site data is cleared or the browser evicts it.
 
 ## Step 1: find the lexicon repo
 
@@ -125,17 +129,38 @@ Started by the `useEffect` on `[repository]` (around line 420).
    lexicon repo, this `repository` hasn't been loaded yet (`loadedRepositoryRef`), and
    `lexiconProps.actions.storeZip` exists. The effect runs on `[repository, fetchingLexicon]`, so a repo
    that arrives while another load is running is loaded when that load finishes. It:
-   1. loads the glosses already extracted: `fetchFromGlossesStore(getGlossesCachePath())`;
-   2. checks for the zip: **`isLexiconRepoCached()`** → `getGlossFromCachedLexicon(1)` →
+   1. checks for the zip: **`isLexiconRepoCached()`** → `getGlossFromCachedLexicon(1)` →
       `unzipFileFromCachedLexicon('1.json')` → `lexiconProps.actions.fileFromZip('<lexiconPath>/1.json')`;
-   3. if the zip isn't stored, downloads it with **`lexiconProps.actions.storeZip()`**, then checks again;
-   4. if the lexicon changed while it was loading (`lexKeyRef.current` is no longer the key it started
+   2. checks that the stored data is up to date: compares `repository.updated_at` with
+      **`fetchLexiconUpdatedAt()`**. If they differ, removes the old glosses (**`removeFromGlossesStore()`**)
+      and the old zip (**`lexiconProps.actions.removeZip()`**). See "Keeping the zip up to date" below;
+   3. loads the glosses already extracted: `fetchFromGlossesStore(getGlossesCachePath())`;
+   4. if the zip isn't stored, downloads it with **`lexiconProps.actions.storeZip()`**, checks again, and if
+      it's there saves `repository.updated_at` with **`saveLexiconUpdatedAt()`**;
+   5. if the lexicon changed while it was loading (`lexKeyRef.current` is no longer the key it started
       with), drops the results;
-   5. if the zip is now there: `updateLexiconGlosses(lexiconWords)`, `setLexCacheInit(true)`,
+   6. if the zip is now there: `updateLexiconGlosses(lexiconWords)`, `setLexCacheInit(true)`,
       `setOrigLangError(null)`;
-   6. otherwise: sets the error `Could not load <Greek|Hebrew> lexicon repo zip: <cache path>`.
+   7. otherwise: sets the error `Could not load <Greek|Hebrew> lexicon repo zip: <cache path>`.
 
-2. The download, in gitea-react-toolkit:
+2. **Keeping the zip up to date.** The lexicon branch is always `master`, so the zip's key never changes when
+   the lexicon is updated. Instead, `useRepository` reads the repo from the DCS API on every page load
+   (`readRepo()`, with `noCache: true`), and its `updated_at` changes when the repo is updated (for example
+   when commits are pushed). `loadLexiconDataForRepo()` saves `updated_at` with the zip, and on later loads:
+
+   | Stored `updated_at` | Result |
+   |---|---|
+   | same as the repo's | the stored zip and glosses are used; nothing is downloaded |
+   | different | the zip and the glosses extracted from it are removed, and the zip is downloaded again |
+   | none (zip stored before this check was added) | as for "different": one download to bring it up to date |
+   | the repo has no `updated_at` | the stored zip is kept (the old behavior) |
+
+   The glosses are removed together with the zip because `extractGlossesFromRepoZip()` skips entries that are
+   already stored, so glosses from the old zip would otherwise outlive it. `updated_at` also changes for
+   repo changes that don't touch the lexicon (for example settings, or pushes to other branches); those cost
+   an extra download but give the same glosses.
+
+3. The download, in gitea-react-toolkit:
 
    ```
    storeZip()                                         components/repository/useRepository.js
