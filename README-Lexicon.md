@@ -203,8 +203,9 @@ Started by the `useEffect` on `[repository]` (around line 420).
       (`lexiconHelpers.js:246`), for each Strong's number:
       - `getStrongsParts()`: splits compound Hebrew numbers;
       - `lexiconEntryIdFromStrongs()` / `lexiconIdFromStrongs()` (`tc-ui-toolkit`): entry id (the Strong's
-        number without its last digit, as a number: `G00050` → `5`, `G00010` → `1`) and lexicon id
-        (`ugl` / `uhl`);
+        number as a number; Greek numbers have an extra last digit, which is dropped: `G00050` → `5`,
+        `G23160` → `2316`; Hebrew numbers are used as is: `H0430` → `430`, and a compound `c:H0430`
+        gives `0` (skipped) and `430`) and lexicon id (`ugl` / `uhl`);
       - skips parts from the other lexicon and entries already loaded;
       - reads `<lexRepoName>/<lexiconPath>/<entryId>.json` from the zip with `fileObject.async('string')`,
         then **`JSON.parse`**. It adds `repo: lexRepoName` and stores the result in `glosses[entryId]`;

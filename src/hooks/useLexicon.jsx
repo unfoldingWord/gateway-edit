@@ -247,8 +247,8 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
    *    Call fetchGlossesForVerse() or fetchGlossesForStrongsNumbers() first to load glosses.
    * @param {string} lexiconId - lexicon to search (ugl or uhl); only used as a key in the result, the gloss
    *    is looked up in the current testament's lexicon
-   * @param {string|number} entryId - lexicon entry id: the strongs number without its last digit, as a number
-   *    (e.g. 5 for G00050, see lexiconEntryIdFromStrongs in tc-ui-toolkit)
+   * @param {string|number} entryId - lexicon entry id: the strongs number as a number. Greek drops the extra
+   *    last digit (5 for G00050), Hebrew does not (430 for H0430). See lexiconEntryIdFromStrongs in tc-ui-toolkit
    * @return {object} gloss in format `{ [lexiconId]: { [entryId]: gloss } }`
    */
   const getLexiconData = useCallback((lexiconId, entryId) => {
