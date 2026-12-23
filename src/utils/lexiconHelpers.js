@@ -307,7 +307,7 @@ export function addBriefToLongGloss(gloss) {
   if (!brief || !long || (brief === long)) {
     return gloss
   }
-  return { ...gloss, long: `${brief}<br/>${long}` }
+  return { ...gloss, long: `${brief}<br/><br/>${long}` }
 }
 
 /**
