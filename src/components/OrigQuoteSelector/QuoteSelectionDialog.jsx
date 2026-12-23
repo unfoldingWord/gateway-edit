@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, {
+  useEffect, useMemo, useRef, useState,
+} from 'react'
 import PropTypes from 'prop-types'
 import { ModelessDialog } from 'uw-scripture-tsv'
 import {
@@ -44,7 +46,8 @@ export default function QuoteSelectionDialog({
     [origWords, occurrence, segments],
   )
 
-  // suggestions for the GL Quote, made on Refresh Suggestions (null until then)
+  // suggestions for the GL Quote, made on Refresh Suggestions, or on opening with no original words
+  // (null until then)
   const [suggestions, setSuggestions] = useState(null)
   const [suggestedFor, setSuggestedFor] = useState('')
   const [previewSelection, setPreviewSelection] = useState(null)
@@ -86,6 +89,26 @@ export default function QuoteSelectionDialog({
       onSelectionChange(list[0].selection)
     }
   }
+
+  // opened with a GL Quote but no original words: make the suggestions without waiting for Refresh.
+  // The alignment history may still be loading then, so this waits for it, but gives up if the user
+  // changes the GL Quote or selects words meanwhile
+  const autoSuggestQuoteRef = useRef('')
+  useEffect(() => {
+    autoSuggestQuoteRef.current = open && hasSuggestions ? glQuote.trim() : ''
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!autoSuggestQuoteRef.current) {
+      return
+    }
+    if (origWords?.trim() || glQuote.trim() !== autoSuggestQuoteRef.current) {
+      autoSuggestQuoteRef.current = ''
+    } else if (suggestionsStatus === 'ready' && segments.length) {
+      autoSuggestQuoteRef.current = ''
+      refreshSuggestions()
+    }
+  }, [open, origWords, glQuote, suggestionsStatus, segments]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectionKey = selection.join(',')
   const appliedIndex = (suggestions || []).findIndex(suggestion => suggestion.selection.join(',') === selectionKey)

@@ -8,6 +8,8 @@ The quote selection dialog (`src/components/OrigQuoteSelector/QuoteSelectionDial
 
 Pressing Refresh Suggestions replaces the current selection with the top suggestion. Each suggestion in the list has an **APPLY** button that replaces the selection with that suggestion. The selection then writes `OrigWords`/`Quote` and `Occurrence` through the existing two-way sync, the same as clicking words.
 
+When the dialog opens with a GL Quote but no original-language quote, the suggestions are made automatically, as if Refresh Suggestions had been pressed (once the alignment history has loaded).
+
 This is the reverse of the word aligner's suggestions in `enhanced-word-aligner-rcl`. There, the original-language words are known and target (GL) words are suggested. Here, the GL words are known and original-language words are suggested.
 
 ## What I found (verified in the code)

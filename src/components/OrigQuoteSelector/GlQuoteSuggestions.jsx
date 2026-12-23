@@ -157,7 +157,7 @@ GlQuoteSuggestions.propTypes = {
   /** of the alignment history: 'idle'|'loading'|'ready'|'error' */
   status: PropTypes.string,
   onRefresh: PropTypes.func.isRequired,
-  /** null before the first Refresh; else { selection, confidence, kinds, quote: { OrigWords, Occurrence } }, best first */
+  /** null until suggestions are made; else { selection, confidence, kinds, quote: { OrigWords, Occurrence } }, best first */
   suggestions: PropTypes.array,
   /** the GL Quote changed since the suggestions were made */
   isStale: PropTypes.bool,
