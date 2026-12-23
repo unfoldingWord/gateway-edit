@@ -11,6 +11,7 @@ import { core } from 'scripture-resources-rcl'
 import { isNT } from '@common/BooksOfTheBible'
 import { delay } from '@utils/resources'
 import {
+  addBriefToLongGloss,
   extractGlossesFromRepoZip,
   fetchFromGlossesStore,
   fetchLexiconUpdatedAt,
@@ -249,7 +250,8 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
    *    is looked up in the current testament's lexicon
    * @param {string|number} entryId - lexicon entry id: the strongs number as a number. Greek drops the extra
    *    last digit (5 for G00050), Hebrew does not (430 for H0430). See lexiconEntryIdFromStrongs in tc-ui-toolkit
-   * @return {object} gloss in format `{ [lexiconId]: { [entryId]: gloss } }`
+   * @return {object} gloss in format `{ [lexiconId]: { [entryId]: gloss } }`, with `brief` put before the text
+   *    in `long` for display (see addBriefToLongGloss)
    */
   const getLexiconData = useCallback((lexiconId, entryId) => {
     let gloss = null
@@ -261,6 +263,8 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
         const defaultMessage = `### ERROR: Gloss not found`
         const message = getReasonForLexiconFailureRef.current(defaultMessage, entryId)
         gloss = messageToGloss(message)
+      } else {
+        gloss = addBriefToLongGloss(gloss)
       }
     } else { // show error or reason glosses are not loaded
       const defaultMessage = `Not ready - glosses not yet available`

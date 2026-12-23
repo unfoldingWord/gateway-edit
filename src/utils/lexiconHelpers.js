@@ -294,6 +294,23 @@ export async function extractGlossesFromRepoZip(
 }
 
 /**
+ * get a copy of a gloss with its `brief` text and a line break put before its `long` text. The lexicon popups
+ *    show only `long`, and render it as html, so the line break is a `<br/>`. The gloss is returned unchanged
+ *    if either text is missing or both are the same.
+ * @param {object} gloss - lexicon entry, not modified
+ * @return {object}
+ */
+export function addBriefToLongGloss(gloss) {
+  const brief = gloss?.brief
+  const long = gloss?.long
+
+  if (!brief || !long || (brief === long)) {
+    return gloss
+  }
+  return { ...gloss, long: `${brief}<br/>${long}` }
+}
+
+/**
  * lookup key in translations, if not found returns key
  * @param key
  * @return {*}

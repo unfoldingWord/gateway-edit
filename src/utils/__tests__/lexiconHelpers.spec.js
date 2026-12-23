@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom'
 //import { render, screen } from '@testing-library/react'
 
-import { getOriginalLanguageStr } from '../lexiconHelpers'
+import { addBriefToLongGloss, getOriginalLanguageStr } from '../lexiconHelpers'
 const GREEK = 'Greek'
 const HEBREW = 'Hebrew'
 
@@ -38,5 +38,32 @@ describe('persistence.getOriginalLanguageStr', () => {
     const results = getOriginalLanguageStr(isNT)
 
     expect(results).toEqual(expected)
+  })
+})
+
+describe('lexiconHelpers.addBriefToLongGloss', () => {
+  it('should put brief and a line break before long without changing the original', () => {
+    const gloss = { brief: 'God', long: '(a) the one supreme being', lemma: 'θεός' }
+
+    const results = addBriefToLongGloss(gloss)
+
+    expect(results).toEqual({ ...gloss, long: 'God<br/>(a) the one supreme being' })
+    expect(gloss.long).toEqual('(a) the one supreme being')
+  })
+
+  it('should not repeat the text when brief and long are the same', () => {
+    const gloss = { brief: 'Not ready', long: 'Not ready' }
+
+    expect(addBriefToLongGloss(gloss)).toEqual(gloss)
+  })
+
+  it.each([
+    [{ long: 'long only' }],
+    [{ brief: 'brief only' }],
+    [{ brief: '', long: 'long only' }],
+    [null],
+    [undefined],
+  ])('should return %j unchanged', (gloss) => {
+    expect(addBriefToLongGloss(gloss)).toEqual(gloss)
   })
 })
