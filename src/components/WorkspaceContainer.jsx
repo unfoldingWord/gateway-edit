@@ -19,6 +19,7 @@ import { makeStyles } from '@material-ui/core/styles'
 import {
   fixOccurrence,
   getVersesForRef,
+  getVersesForRefStr,
   NT_ORIG_LANG,
   NT_ORIG_LANG_BIBLE,
   ORIGINAL_SOURCE,
@@ -60,9 +61,11 @@ import {
 import NetworkErrorPopup from '@components/NetworkErrorPopUp'
 import WordAlignerDialog from '@components/WordAlignerDialog'
 import useLexicon from '@hooks/useLexicon'
+import useGlQuoteHistory from '@hooks/useGlQuoteHistory'
 import useWindowDimensions from '@hooks/useWindowDimensions'
 import { translate } from '@utils/lexiconHelpers'
 import { getBuildId } from '@utils/build'
+import { joinVerseObjects } from '@utils/origQuoteHelpers'
 import {getMonitor} from "@utils/monitor";
 import {AuthContext} from "@context/AuthContext";
 import ErrorPopup from "@components/ErrorPopUp";
@@ -209,6 +212,7 @@ function WorkspaceContainer() {
     bookId,
     languageId,
     server,
+    owner,
   })
 
   /**
@@ -548,6 +552,79 @@ function WorkspaceContainer() {
     useUserLocalStorage,
   }
 
+  // original-language verse(s) for the current reference, used by the tWL and tN cards to
+  // select OrigWords / Quote. Null until the original-language book has loaded.
+  const twlOriginalLanguageId = isNT(bookId) ? NT_ORIG_LANG : OT_ORIG_LANG
+  const twlOrigVerseObjects = useMemo(() => {
+    if (!originalScriptureBookObjects || originalScriptureBookObjects.fetchedBook !== bookId || !chapter || !verse) {
+      return null
+    }
+    const verses = getVersesForRef({ chapter, verse }, originalScriptureBookObjects, twlOriginalLanguageId)
+    const verseObjectsList = (verses || []).map(verseRef => verseRef?.verseData?.verseObjects).filter(Boolean)
+    return verseObjectsList.length ? joinVerseObjects(verseObjectsList) : null
+  }, [originalScriptureBookObjects, bookId, chapter, verse, twlOriginalLanguageId])
+
+  /**
+   * original-language verse(s) for a TSV row's Reference, such as `1:3` or the range `1:3-4`,
+   * so a tN Quote can be checked against every verse of its note
+   * @param {string} refStr - <chapter>:<verse or range>
+   * @return {object[]|null} verseObjects, or null if the book isn't loaded or there is no such verse
+   */
+  const getOrigVerseObjectsForRef = useCallback((refStr) => {
+    if (!refStr || !originalScriptureBookObjects || originalScriptureBookObjects.fetchedBook !== bookId || /intro/.test(refStr)) {
+      return null
+    }
+    const verses = getVersesForRefStr(refStr, originalScriptureBookObjects, twlOriginalLanguageId)
+    const verseObjectsList = (verses || []).map(verseRef => verseRef?.verseData?.verseObjects).filter(Boolean)
+    return verseObjectsList.length ? joinVerseObjects(verseObjectsList) : null
+  }, [originalScriptureBookObjects, bookId, twlOriginalLanguageId])
+
+  // original-language suggestions for a GL quote in the quote selector (plans/gl-quote-suggestions.md)
+  // the book the Literal Translation card has loaded (from the user's edit branch when there is one),
+  // for GL quote suggestions; used only while it is the literal bible (ULT/GLT) of the current owner,
+  // GL and book, since the user can switch that card to another bible
+  const [literalCardBook, setLiteralCardBook] = useState(null)
+
+  // counts the tWL card's saves; the tW Article card loads its own copy of the tWL file, so it
+  // loads it again on each change to show added, deleted and changed rows
+  const [twlSaveCount, setTwlSaveCount] = useState(0)
+  const onTwlSaved = useCallback(() => setTwlSaveCount(count => count + 1), [])
+  const literalBookObjects = useMemo(() => {
+    const literalId = languageId === 'en' ? 'ult' : 'glt'
+    const book = literalCardBook
+    const isCurrentLiteral = !!book?.bookObjects &&
+      book.resourceId?.toLowerCase() === literalId &&
+      book.owner?.toLowerCase() === owner?.toLowerCase() &&
+      book.languageId === languageId &&
+      book.bookId?.toLowerCase() === bookId?.toLowerCase()
+    return isCurrentLiteral ? book.bookObjects : null
+  }, [literalCardBook, owner, languageId, bookId])
+
+  // GL books for the tWL list's GL Quote column: the Literal Translation card's book, so the list agrees
+  // with the quote selector and follows the user's edit branch (null while it loads). If that card has
+  // been switched to another bible, leave it to translation-helps-rcl to load the GL bibles (from master).
+  const twlGlBooks = useMemo(() => {
+    const literalId = languageId === 'en' ? 'ult' : 'glt'
+    if (literalCardBook && literalCardBook.resourceId?.toLowerCase() !== literalId) {
+      return undefined
+    }
+    return literalBookObjects ? [literalBookObjects] : null
+  }, [literalCardBook, literalBookObjects, languageId])
+
+  const glQuoteHistory = useGlQuoteHistory({
+    username: loggedInUser,
+    server,
+    owner,
+    languageId,
+    appRef,
+    bookId,
+    isNewTestament: isNT(bookId),
+    isOrigBookLoaded: !!originalScriptureBookObjects && originalScriptureBookObjects.fetchedBook === bookId,
+    literalBookObjects,
+    getOrigVerseObjectsForRef,
+    token: authentication?.token?.sha1,
+  })
+
   const commonResourceCardConfigs = {
     appRef,
     authentication,
@@ -718,6 +795,7 @@ function WorkspaceContainer() {
         originalLanguageOwner: scriptureOwner,
       },
       ...commonScriptureCardConfigs,
+      onBookLoaded: setLiteralCardBook,
     }
 
   const cards = [
@@ -758,6 +836,11 @@ function WorkspaceContainer() {
       setCurrentCheck: setCurrentCheck,
       selectedQuote: selectedQuote,
       updateTaDetails: updateTaDetails,
+      origVerseObjects: twlOrigVerseObjects,
+      getOrigVerseObjectsForRef,
+      originalLanguageId: twlOriginalLanguageId,
+      getLexiconData,
+      glQuoteHistory,
       loggedInUser: loggedInUser,
       authentication: authentication,
       setSavedChanges: setSavedChanges,
@@ -788,6 +871,12 @@ function WorkspaceContainer() {
       filePath: null,
       setCurrentCheck: setCurrentCheck,
       selectedQuote: selectedQuote,
+      origVerseObjects: twlOrigVerseObjects,
+      originalLanguageId: twlOriginalLanguageId,
+      getLexiconData,
+      glQuoteHistory,
+      glBooks: twlGlBooks,
+      onSaved: onTwlSaved,
       disableFilters: true,
       disableNavigation: true,
       hideMarkdownToggle: true,
@@ -805,6 +894,7 @@ function WorkspaceContainer() {
       resourceId: 'twl',
       projectId: bookId,
       filePath: null,
+      reloadCount: twlSaveCount,
       setCurrentCheck: setCurrentCheck,
       selectedQuote: selectedQuote,
       disableFilters: true,

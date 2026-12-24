@@ -1,10 +1,13 @@
 import React, {
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
 import PropTypes from 'prop-types'
+import { IconButton, Tooltip } from '@mui/material'
+import { EditOutlined as EditIcon } from '@mui/icons-material'
 import {
   Card,
   CardContent,
@@ -25,11 +28,11 @@ import {
   useTsvData,
   useAddTsv,
   AddRowButton,
-  AddRowDialog,
+  AddRowDialogModeless,
   AddRowForm,
   DeleteRowButton,
   DeleteRowDialog
-} from 'scripture-tsv'
+} from 'uw-scripture-tsv'
 const { getChapterVerse } = tsvRowUtils
 const { tsvsObjectToFileString } = tsvDataActions
 import { getPatch, useEdit } from 'gitea-react-toolkit'
@@ -44,6 +47,15 @@ import {
 import generateEditFilePath from '@utils/generateEditFilePath'
 import getSha from '@utils/getSha'
 import { StoreContext } from '@context/StoreContext'
+import { GlQuoteLine, QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
+import EditTsvRowDialog from '@components/EditTsvRowDialog'
+import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts } from '@components/FieldCheckText'
+import useTwLinkCheck from '@hooks/useTwLinkCheck'
+import useInitialGlQuote from '@hooks/useInitialGlQuote'
+import usePrefillGlQuote from '@hooks/usePrefillGlQuote'
+import { checkTags } from '@utils/twLinkHelpers'
+import { verseObjectsToSegments } from '@utils/origQuoteHelpers'
+import { translate } from '@utils/lexiconHelpers'
 import { delay } from '../utils/resources'
 
 export default function ResourceCard({
@@ -55,6 +67,9 @@ export default function ResourceCard({
   disableNavigation,
   errorMessage = null,
   filePath,
+  getLexiconData,
+  glQuoteHistory,
+  glBooks,
   hideMarkdownToggle,
   id,
   initialFilters = null,
@@ -63,8 +78,13 @@ export default function ResourceCard({
   mergeCheck,
   onMinimize,
   onResourceError,
+  onSaved,
+  originalLanguageId,
+  origVerseObjects,
+  getOrigVerseObjectsForRef,
   owner,
   projectId,
+  reloadCount,
   resourceId,
   showSaveChangesPrompt,
   selectedQuote,
@@ -104,6 +124,9 @@ export default function ResourceCard({
 
   const cardResourceId = (resourceId === 'twl') && (viewMode === 'markdown') ? 'tw' : resourceId
   const isResourceTsv = ['tn', 'tq', 'twl'].includes(cardResourceId)
+  // Add/Remove resources to/from the array to enable or disable edit mode.
+  const editableResources = ['tw', 'ta', 'tn', 'tq', 'twl']
+  const editable = editableResources.includes(cardResourceId)
   const isObs = projectId === 'obs'
   const smallFileSize = 1000;
 
@@ -152,6 +175,8 @@ export default function ResourceCard({
     authentication,
     cardId: id,
     cardResourceId,
+    // each change re-checks which branches to read from, and so loads the resource again
+    checkForEditBranch: reloadCount,
     isObs,
     languageId,
     loggedInUser,
@@ -206,6 +231,7 @@ export default function ResourceCard({
     useUserLocalStorage,
     verse: _reference?.verse,
     viewMode,
+    glBooks,
   })
 
   useEffect(() => {
@@ -455,6 +481,7 @@ export default function ResourceCard({
     delay(500).then(() => {
       console.info('handleSaveEdit() Reloading resource')
       reloadResource()
+      onSaved?.(cardResourceId)
     })
   }
 
@@ -584,7 +611,15 @@ export default function ResourceCard({
     }
   }
 
-  const columnsFilter = ['Reference', 'Chapter', 'Verse', 'SupportReference'];
+  // columns whose edit/add fields get a dropdown of the values already used in the book
+  const columnsFilter = ['Reference', 'Chapter', 'Verse', 'SupportReference', 'TWLink'];
+
+  // the file content after the last TSV edit, so an edit can be saved straight away
+  const lastTsvContentRef = useRef(null)
+  const updateTsvContent = (newContent) => {
+    lastTsvContentRef.current = newContent
+    updateTempContent(newContent)
+  }
 
   /**
    * Adds a row to a TSV (Tab-Separated Values) data set.
@@ -610,6 +645,10 @@ export default function ResourceCard({
       handleSaveEdit(tsvsObjectToFileString(newTsvs))
 
       if (items.length) setItemIndexPure(itemIndex + 1)
+      // tWL: the new row is selected, so show its tW article
+      if (cardResourceId === 'twl' && !isNewRowInDifferentRef) {
+        setCurrentCheck?.(getTwlCheck(row))
+      }
     } catch (error) {
       console.error(
         'Input reference in new row is not of type chapter:verse',
@@ -622,11 +661,17 @@ export default function ResourceCard({
     const newTsvs = onTsvDelete(itemIndex)
     handleSaveEdit(tsvsObjectToFileString(newTsvs))
     setIsTsvDeleteDialogOpen(false)
-    if (itemIndex !== 0) setItemIndexPure(itemIndex - 1)
+    const newItemIndex = (itemIndex !== 0) ? itemIndex - 1 : 0
+    if (itemIndex !== 0) setItemIndexPure(newItemIndex)
+    // tWL: another row is now selected, so show its tW article
+    const selectedRow = newTsvs?.[chapter]?.[verse]?.[newItemIndex]
+    if (cardResourceId === 'twl' && selectedRow) {
+      setCurrentCheck?.(getTwlCheck(selectedRow))
+    }
   }
 
   const { getTsvRow, onTsvAdd, onTsvDelete, onTsvEdit } = isResourceTsv
-    ? useTsvData({ tsvs, verse, chapter, itemIndex, setContent: updateTempContent })
+    ? useTsvData({ tsvs, verse, chapter, itemIndex, setContent: updateTsvContent })
     : {}
 
   const {
@@ -641,34 +686,406 @@ export default function ResourceCard({
     ? useAddTsv({ tsvs, chapter, verse, itemIndex, columnsFilter, addRowToTsv })
     : {}
 
+  // remember where the user put the add row dialog and how big they made it,
+  // separately for each resource type since their forms have different columns
+  const addRowDialogBoundsState = useState(null)
+  const [addRowDialogBounds, setAddRowDialogBounds] =
+    useUserLocalStorage?.(`addRowDialogBounds_${resourceId}`, null) || addRowDialogBoundsState
+
+  // the add row dialog is modeless, so close it if the user navigates to a different reference
+  const isAddRowDialogOpenRef = useRef(isAddRowDialogOpen)
+  isAddRowDialogOpenRef.current = isAddRowDialogOpen
+
+  useEffect(() => {
+    if (isAddRowDialogOpenRef.current) {
+      closeAddRowDialog()
+    }
+  }, [bookId, chapter, verse])
+
+  // tWL and tN: select the quote (tWL OrigWords, tN Quote) and Occurrence from the original-language verse
+  const QUOTE_COLUMNS = { twl: 'OrigWords', tn: 'Quote' }
+  const quoteColumn = QUOTE_COLUMNS[cardResourceId]
+  const canSelectOrigWords = isResourceTsv && !!quoteColumn && !!newRow && quoteColumn in newRow
+  const isTn = isResourceTsv && cardResourceId === 'tn'
+  // tN: the verse(s) of the new row's Reference, which can be a range such as 1:3-4
+  const tnRowReference = isTn ? newRow?.Reference : undefined
+  const tnRowVerseObjects = useMemo(
+    () => (tnRowReference && getOrigVerseObjectsForRef ? getOrigVerseObjectsForRef(tnRowReference) : null),
+    [tnRowReference, getOrigVerseObjectsForRef],
+  )
+  const quoteVerseObjects = tnRowVerseObjects || origVerseObjects
+  const isOrigVerseLoaded = !!quoteVerseObjects?.length
+  const [isQuoteSelectorOpen, setIsQuoteSelectorOpen] = useState(false)
+  // the new row's GL Quote: starts as its initial GL Quote and follows the GL Quote in the selector;
+  // saved with the row as a selection the user made
+  const [addRowGlQuote, setAddRowGlQuote] = useState('')
+  // tWL: the GL Quote the list shows for the row Add was clicked on
+  const [addRowItemGlQuote, setAddRowItemGlQuote] = useState('')
+  const quoteSelectorBoundsState = useState(null)
+  const [quoteSelectorBounds, setQuoteSelectorBounds] =
+    useUserLocalStorage?.('quoteSelectionDialogBounds', null) || quoteSelectorBoundsState
+
+  // the selector belongs to the add row dialog, so it closes with it (this also
+  // covers navigating to another verse, which closes the add row dialog)
+  useEffect(() => {
+    if (!isAddRowDialogOpen) {
+      setIsQuoteSelectorOpen(false)
+      setAddRowGlQuote('')
+    }
+  }, [isAddRowDialogOpen])
+
+  // the selector reports OrigWords/Occurrence; OrigWords goes in this card's quote column
+  const onQuoteChange = (changes) => {
+    Object.entries(changes).forEach(([columnName, value]) =>
+      changeRowValue(columnName === 'OrigWords' ? quoteColumn : columnName, value))
+  }
+
+  // tWL and tN: dialog for editing all the columns of an existing row (tWL: a pencil on each
+  // row of the list; tN: in the title bar, for the note shown). Not tied to markdownView:
+  // the tWL list hides that toggle, like the Add and Delete buttons do.
+  const canEditRows = isResourceTsv && (cardResourceId === 'twl' || cardResourceId === 'tn') && editable
+  // rows changed by the edit dialog: the list shows their new values until the reload after saving
+  const [editedRows, setEditedRows] = useState([])
+  const [editRowIndex, setEditRowIndex] = useState(null)
+  const editRow = (editRowIndex !== null) ? getTsvRow?.(editRowIndex) : null
+  const editRowDialogBoundsState = useState(null)
+  const [editRowDialogBounds, setEditRowDialogBounds] =
+    useUserLocalStorage?.(`editRowDialogBounds_${resourceId}`, null) || editRowDialogBoundsState
+
+  // tN: the verse(s) of the edited row's Reference (can be a range), to select and check its Quote
+  const editRowReference = isTn ? editRow?.Reference : undefined
+  const editRowVerseObjects = useMemo(
+    () => (editRowReference && getOrigVerseObjectsForRef ? getOrigVerseObjectsForRef(editRowReference) : null),
+    [editRowReference, getOrigVerseObjectsForRef],
+  )
+  const editRowSegments = useMemo(() => verseObjectsToSegments(editRowVerseObjects), [editRowVerseObjects])
+  // tN: the note shown is `item`, from the last load, so show the saved edits until the reload
+  const [tnSavedRow, setTnSavedRow] = useState(null)
+  const shownItem = useMemo(() => {
+    if (!tnSavedRow || !item || tnSavedRow.ID !== item.ID) {
+      return item
+    }
+    const changedValues = Object.fromEntries(Object.keys(item)
+      .filter(column => column in tnSavedRow)
+      .map(column => [column, tnSavedRow[column]]))
+    return { ...item, ...changedValues }
+  }, [item, tnSavedRow])
+
+  useEffect(() => {
+    setTnSavedRow(null)
+  }, [item])
+
+  useEffect(() => {
+    setEditedRows([])
+    setEditRowIndex(null)
+  }, [bookId, chapter, verse, filePath])
+
+  // only one editor at a time: opening the add row dialog closes the edit dialog
+  useEffect(() => {
+    if (isAddRowDialogOpen) {
+      setEditRowIndex(null)
+    }
+  }, [isAddRowDialogOpen])
+
+  const getTwlCheck = (row) => {
+    const twLinkParts = (row?.TWLink || '').split('/')
+    return {
+      quote: row?.OrigWords,
+      occurrence: row?.Occurrence,
+      SupportReference: twLinkParts[twLinkParts.length - 1],
+      reference: row?.Reference,
+    }
+  }
+
+  const openEditRowDialog = (rowIndex) => {
+    if (isTn) { // the note shown: nothing else to select
+      isAddRowDialogOpen && closeAddRowDialog()
+      setEditRowIndex(rowIndex)
+      return
+    }
+    // same as clicking the row: don't lose unsaved tW edits when the selection changes
+    const prompt = showSaveChangesPrompt ? showSaveChangesPrompt('tw', setContent) : Promise.resolve()
+    prompt.then(() => {
+      setItemIndexPure(rowIndex)
+      const row = getTsvRow(rowIndex)
+      row && setCurrentCheck?.(getTwlCheck(row))
+      isAddRowDialogOpen && closeAddRowDialog()
+      setEditRowIndex(rowIndex)
+    })
+  }
+
+  /**
+   * apply the edit dialog's changes to its row and save the file, and save the row's GL Quote with its
+   * quote for GL quote suggestions
+   * @param {object} changes - edited columns
+   * @param {object} [extra]
+   * @param {string} [extra.glQuote] - the row's GL Quote from the dialog
+   */
+  const saveEditedRow = (changes, { glQuote = '' } = {}) => {
+    const rowIndex = editRowIndex
+    const row = getTsvRow(rowIndex)
+    if (!row) {
+      setEditRowIndex(null)
+      return
+    }
+    if (glQuoteHistory && glQuote && quoteColumn) {
+      const quote = changes[quoteColumn] ?? row[quoteColumn]
+      const occurrence = changes.Occurrence ?? row.Occurrence
+      // only a selection the user made: unchanged, it is the literal bible's own alignment (already used)
+      const isSelectionChanged = glQuote !== (editRowInitialGlQuote || '').trim() ||
+        quote !== row[quoteColumn] || String(occurrence) !== String(row.Occurrence)
+      if (isSelectionChanged) {
+        glQuoteHistory.saveSelection(glQuote, quote, occurrence, isTn ? editRowVerseObjects : origVerseObjects)
+      }
+    }
+    const isRowChanged = Object.entries(changes).some(([column, value]) => (row[column] ?? '') !== value)
+    if (!isRowChanged) { // only the GL Quote changed: nothing to write to the file
+      setEditRowIndex(null)
+      return
+    }
+    const newRow = { ...row, ...changes }
+    delete newRow.glQuote
+    delete newRow.markdown
+    delete newRow.filePath
+    delete newRow.fetchResponse
+    lastTsvContentRef.current = null
+    onTsvEdit(newRow, rowIndex)
+    if (isTn) {
+      setTnSavedRow(newRow)
+      updateTaDetails?.(newRow.SupportReference)
+      setCurrentCheck?.({
+        quote: newRow.Quote,
+        occurrence: newRow.Occurrence,
+        SupportReference: newRow.SupportReference,
+        reference: newRow.Reference,
+      })
+    } else {
+      setEditedRows(rows => rows.includes(rowIndex) ? rows : [...rows, rowIndex])
+      setCurrentCheck?.(getTwlCheck(newRow))
+    }
+    setEditRowIndex(null)
+    if (lastTsvContentRef.current) {
+      handleSaveEdit(lastTsvContentRef.current)
+    }
+  }
+
+  // items come from the last load, so show rows changed by the edit dialog from the TSV data
+  const listItems = (editedRows.length && items)
+    ? items.map((listItem, index) => {
+      const tsvRow = editedRows.includes(index) ? getTsvRow(index) : null
+      if (!tsvRow || (listItem?.ID && tsvRow.ID !== listItem.ID)) {
+        return listItem
+      }
+      const changedValues = Object.fromEntries(Object.keys(listItem)
+        .filter(column => column in tsvRow)
+        .map(column => [column, tsvRow[column]]))
+      return { ...listItem, ...changedValues }
+    })
+    : items
+
+  const quoteSelectorTitle = `${translate('quote_select.title')} - ${bookId?.toUpperCase()} ${chapter}:${verse}`
+  const fieldAdornments = canSelectOrigWords
+    ? {
+      [quoteColumn]: (
+        <SelectWordsButton
+          isVerseLoaded={isOrigVerseLoaded}
+          isSelectorOpen={isQuoteSelectorOpen}
+          onClick={() => openQuoteSelector()}
+        />
+      ),
+    }
+    : undefined
+
+  // tWL: warn when TWLink is malformed or its tW article doesn't exist, when Tags
+  // don't fit, or when OrigWords/Occurrence aren't in the original-language verse.
+  // tN: warn when Quote/Occurrence don't fit the verse(s) of the row's Reference.
+  const origSegments = useMemo(() => verseObjectsToSegments(origVerseObjects), [origVerseObjects])
+  const quoteSegments = useMemo(() => verseObjectsToSegments(quoteVerseObjects), [quoteVerseObjects])
+
+  // GL quote suggestions: the row's own verse, and its literal-bible text to start the GL Quote with
+  const addRowReference = newRow?.Reference || `${chapter}:${verse}`
+  // initial GL Quote for the selector, worked out when the add row dialog is shown: the GL Quote of the
+  // row Add was clicked on (tWL list), or else the literal-bible text aligned to the row's quote
+  const addRowInitialGlQuote = useInitialGlQuote({
+    open: !!isAddRowDialogOpen && canSelectOrigWords && !!glQuoteHistory,
+    itemGlQuote: addRowItemGlQuote,
+    getAlignedGlQuote: () => glQuoteHistory?.getGlQuote(newRow?.[quoteColumn], newRow?.Occurrence, addRowReference),
+  })
+  // fill the new row's GL Quote with it (it may arrive later, once the literal bible has loaded), but never
+  // overwrite what the user typed or cleared in the selector
+  const changeAddRowGlQuote = usePrefillGlQuote({
+    open: !!isAddRowDialogOpen && canSelectOrigWords && !!glQuoteHistory,
+    glQuote: addRowGlQuote,
+    setGlQuote: setAddRowGlQuote,
+    getCandidate: () => addRowInitialGlQuote,
+  })
+  const openQuoteSelector = () => setIsQuoteSelectorOpen(true)
+  const getAddRowSuggestions = glQuoteHistory
+    ? (glQuote, segments) => glQuoteHistory.getSuggestions(glQuote, segments, addRowReference)
+    : undefined
+  const submitAddRow = () => {
+    if (glQuoteHistory && addRowGlQuote.trim() && quoteColumn) {
+      glQuoteHistory.saveSelection(addRowGlQuote, newRow?.[quoteColumn], newRow?.Occurrence, quoteVerseObjects)
+    }
+    submitRowEdits()
+  }
+  const twArticleConfig = {
+    server,
+    owner,
+    languageId,
+    ref: appRef || 'master',
+    token: authentication?.token?.sha1,
+  }
+  const isTwl = isResourceTsv && cardResourceId === 'twl'
+  const addRowTwLinkCheck = useTwLinkCheck(
+    newRow?.TWLink,
+    twArticleConfig,
+    isTwl && isAddRowDialogOpen && 'TWLink' in (newRow || {}),
+  )
+
+  const getAddRowHelperTexts = () => {
+    if (isTwl) {
+      return {
+        TWLink: <FieldCheckText check={addRowTwLinkCheck} />,
+        Tags: <FieldCheckText check={checkTags(newRow?.Tags, newRow?.TWLink)} />,
+        ...getOrigQuoteHelperTexts(newRow, origSegments),
+      }
+    }
+    if (isTn) {
+      return getTnQuoteHelperTexts(newRow, quoteSegments)
+    }
+    return undefined
+  }
+
   const TsvForm = isResourceTsv
     ? (
-        <AddRowForm
-          newRow={newRow}
-          changeRowValue={changeRowValue}
-          columnsFilterOptions={columnsFilterOptions}
-        />
+        <>
+          <AddRowForm
+            newRow={newRow}
+            changeRowValue={changeRowValue}
+            columnsFilterOptions={columnsFilterOptions}
+            fieldAdornments={fieldAdornments}
+            fieldHelperTexts={getAddRowHelperTexts()}
+          />
+          {!!glQuoteHistory && canSelectOrigWords && (
+            <GlQuoteLine
+              glQuote={addRowGlQuote}
+              isChanged={addRowGlQuote.trim() !== (addRowInitialGlQuote || '').trim()}
+            />
+          )}
+        </>
       )
     : null
 
+  // initial GL Quote for the edit dialog's selector, worked out when the dialog is shown: the row's GL
+  // Quote in the tWL list, or else the literal-bible text aligned to the row's quote
+  const editRowVerseRef = editRow?.Reference || `${chapter}:${verse}`
+
+  function getCurrentGlQuote() {
+    // the GL phrase the literal bible's alignments give for the row's original-language quote
+    const glQuote = glQuoteHistory?.getGlQuote(editRow?.[quoteColumn], editRow?.Occurrence, editRowVerseRef);
+    return glQuote;
+  }
+
+  const editRowInitialGlQuote = useInitialGlQuote({
+    open: !!editRow && !!glQuoteHistory && !!quoteColumn && quoteColumn in editRow,
+    resetKey: editRow?.ID,
+    itemGlQuote: (isTwl && editRowIndex !== null && listItems?.[editRowIndex]?.ID === editRow?.ID)
+      ? listItems[editRowIndex]?.glQuote
+      : '',
+    getAlignedGlQuote: () => getCurrentGlQuote(),
+  })
+
+  // The buttons are rendered in every row of the tWL list, so the dialogs are kept
+  // separate and rendered only once (see TsvDialogs below). Otherwise each row
+  // would open its own copy of the dialog.
+  // A new row starts as a copy of the row Add was clicked on (the current row for
+  // the toolbar button). getTsvRow includes unsaved edits to that row.
   const AddTsvButton = isResourceTsv
     ? (
-      <>
-        <AddRowButton onClick={openAddRowDialog} />
-        <AddRowDialog
-          open={isAddRowDialogOpen}
-          onClose={closeAddRowDialog}
-          onSubmit={submitRowEdits}
-          tsvForm={TsvForm}
-        />
-      </>
+      <AddRowButton onClick={() => {
+        setAddRowItemGlQuote(listItems?.[itemIndex]?.glQuote || '')
+        openAddRowDialog(getTsvRow(itemIndex))
+      }}
+      />
+    )
+    : null
+
+  const getRowAddButton = (rowIndex) => isResourceTsv
+    ? (
+      <AddRowButton onClick={() => {
+        setAddRowItemGlQuote(listItems?.[rowIndex]?.glQuote || '')
+        openAddRowDialog(getTsvRow(rowIndex) || rowIndex)
+      }}
+      />
     )
     : null
 
   const DeleteTsvButton = isResourceTsv
+    ? <DeleteRowButton onClick={() => setIsTsvDeleteDialogOpen(true)} />
+    : null
+
+  const TsvDialogs = isResourceTsv
     ? (
       <>
-        <DeleteRowButton onClick={() => setIsTsvDeleteDialogOpen(true)} />
+        <AddRowDialogModeless
+          open={isAddRowDialogOpen}
+          onClose={closeAddRowDialog}
+          onSubmit={submitAddRow}
+          tsvForm={TsvForm}
+          initialPosition={addRowDialogBounds ? { x: addRowDialogBounds.x, y: addRowDialogBounds.y } : undefined}
+          initialSize={addRowDialogBounds ? { width: addRowDialogBounds.width, height: addRowDialogBounds.height } : undefined}
+          onBoundsChange={setAddRowDialogBounds}
+        />
+        {canSelectOrigWords && (
+          <QuoteSelectionDialog
+            open={isQuoteSelectorOpen && isOrigVerseLoaded}
+            onClose={() => setIsQuoteSelectorOpen(false)}
+            title={quoteSelectorTitle}
+            quoteColumn={quoteColumn}
+            verseObjects={quoteVerseObjects}
+            originalLanguageId={originalLanguageId}
+            origWords={newRow[quoteColumn]}
+            occurrence={newRow.Occurrence}
+            onChange={onQuoteChange}
+            initialPosition={quoteSelectorBounds ? { x: quoteSelectorBounds.x, y: quoteSelectorBounds.y } : undefined}
+            initialSize={quoteSelectorBounds ? { width: quoteSelectorBounds.width, height: quoteSelectorBounds.height } : undefined}
+            onBoundsChange={setQuoteSelectorBounds}
+            getLexiconData={getLexiconData}
+            glQuote={addRowGlQuote}
+            onGlQuoteChange={glQuoteHistory ? changeAddRowGlQuote : undefined}
+            getSuggestions={getAddRowSuggestions}
+            suggestionsStatus={glQuoteHistory?.status}
+          />
+        )}
+        {canEditRows && (
+          <EditTsvRowDialog
+            open={!!editRow}
+            row={editRow}
+            title={`${translate('edit_row.title')} - ${bookId?.toUpperCase()} ${editRow?.Reference || `${chapter}:${verse}`}${editRow?.ID ? ` (${editRow.ID})` : ''}`}
+            onClose={() => setEditRowIndex(null)}
+            onSave={saveEditedRow}
+            columnsFilterOptions={columnsFilterOptions}
+            initialPosition={editRowDialogBounds ? { x: editRowDialogBounds.x, y: editRowDialogBounds.y } : undefined}
+            initialSize={editRowDialogBounds ? { width: editRowDialogBounds.width, height: editRowDialogBounds.height } : undefined}
+            onBoundsChange={setEditRowDialogBounds}
+            origVerseObjects={isTn ? editRowVerseObjects : origVerseObjects}
+            originalLanguageId={originalLanguageId}
+            getLexiconData={getLexiconData}
+            quoteColumn={quoteColumn}
+            quoteSelectorTitle={isTn
+              ? `${translate('quote_select.title')} - ${bookId?.toUpperCase()} ${editRow?.Reference || `${chapter}:${verse}`}`
+              : quoteSelectorTitle}
+            quoteSelectorPosition={quoteSelectorBounds ? { x: quoteSelectorBounds.x, y: quoteSelectorBounds.y } : undefined}
+            quoteSelectorSize={quoteSelectorBounds ? { width: quoteSelectorBounds.width, height: quoteSelectorBounds.height } : undefined}
+            onQuoteSelectorBoundsChange={setQuoteSelectorBounds}
+            twArticleConfig={isTwl ? twArticleConfig : undefined}
+            origSegments={isTn ? editRowSegments : origSegments}
+            glQuoteHistory={glQuoteHistory}
+            reference={editRowVerseRef}
+            initialGlQuote={editRowInitialGlQuote}
+          />
+        )}
         <DeleteRowDialog
           open={isTsvDeleteDialogOpen}
           onClose={() => setIsTsvDeleteDialogOpen(false)}
@@ -679,11 +1096,49 @@ export default function ResourceCard({
     )
     : null
 
-  const TsvAddAndDeleteButtons = <>{AddTsvButton}{DeleteTsvButton}</>
+  // tN title bar: edit the note shown
+  const EditTsvButton = (canEditRows && isTn && items?.length)
+    ? (
+      <Tooltip title={translate('edit_row.button_hint')}>
+        <span>
+          <IconButton
+            aria-label={translate('edit_row.button_hint')}
+            onClick={() => openEditRowDialog(itemIndex)}
+            color={editRowIndex !== null ? 'primary' : 'default'}
+            disabled={!getTsvRow?.(itemIndex)}
+          >
+            <EditIcon />
+          </IconButton>
+        </span>
+      </Tooltip>
+    )
+    : null
 
-  // Add/Remove resources to/from the array to enable or disable edit mode.
-  const editableResources = ['tw', 'ta', 'tn', 'tq', 'twl']
-  const editable = editableResources.includes(cardResourceId)
+  const TsvAddAndDeleteButtons = <>{AddTsvButton}{DeleteTsvButton}{EditTsvButton}</>
+
+  // buttons for each row of the tWL list; with editing on, also a button to edit the row
+  const twlRowActionButtons = ({ rowIndex }) => (
+    <>
+      {getRowAddButton(rowIndex)}
+      {DeleteTsvButton}
+      {canEditRows && (
+        <Tooltip title={translate('edit_row.button_hint')}>
+          <span>
+            <IconButton
+              aria-label={translate('edit_row.button_hint')}
+              onClick={(event) => {
+                event.stopPropagation() // the row's own click handler would toggle its selection
+                openEditRowDialog(rowIndex)
+              }}
+              color={editRowIndex === rowIndex ? 'primary' : 'default'}
+            >
+              <EditIcon />
+            </IconButton>
+          </span>
+        </Tooltip>
+      )}
+    </>
+  )
 
   const onRenderToolbar = ({ items: toolbarItems }) =>
     [...toolbarItems
@@ -699,64 +1154,68 @@ export default function ResourceCard({
     ]
 
   return (
-    <Card
-      cardResourceId={cardResourceId}
-      classes={classes}
-      disableFilters={disableFilters}
-      disableNavigation={disableNavigation}
-      editable={editable && markdownView}
-      filters={filters}
-      fontSize={fontSize}
-      headers={headers}
-      hideMarkdownToggle={hideMarkdownToggle}
-      id={id}
-      items={items}
-      itemIndex={itemIndex}
-      markdownView={markdownView}
-      onMinimize={onMinimize ? () => onMinimize(id) : null}
-      onRenderToolbar={onRenderToolbar}
-      onSaveEdit={handleSaveEdit}
-      title={title}
-      saved={saved || isEditing || savedContent === content}
-      setContent={setContent}
-      setFilters={setFilters}
-      setFontSize={setFontSize}
-      setItemIndex={setItemIndex}
-      setMarkdownView={setMarkdownView}
-      showSaveChangesPrompt={showSaveChangesPrompt}
-    >
-      <CardContent
+    <>
+      <Card
         cardResourceId={cardResourceId}
+        classes={classes}
+        disableFilters={disableFilters}
+        disableNavigation={disableNavigation}
         editable={editable && markdownView}
-        errorMessage={
-          isEditing ? 'Saving Resource...' : message || errorMessage
-        }
         filters={filters}
         fontSize={fontSize}
-        id={`${id}_content`}
-        item={item}
+        headers={headers}
+        hideMarkdownToggle={hideMarkdownToggle}
+        id={id}
         items={items}
-        languageId={languageId}
-        markdown={
-          (cardResourceId === 'ta' || cardResourceId === 'tw') &&
-          content.length > 0
-            ? content
-            : markdown
-        } // Adding content value to maintain edit changes even when switching between markdown and html views on tA.
+        itemIndex={itemIndex}
         markdownView={markdownView}
-        onEdit={updateTempContent}
-        onTsvEdit={onTsvEdit}
-        twlActionButtons={TsvAddAndDeleteButtons}
-        selectedQuote={selectedQuote}
+        onMinimize={onMinimize ? () => onMinimize(id) : null}
+        onRenderToolbar={onRenderToolbar}
+        onSaveEdit={handleSaveEdit}
+        title={title}
+        saved={saved || isEditing || savedContent === content}
         setContent={setContent}
-        setCurrentCheck={setCurrentCheck}
-        setItemIndex={setItemIndexPure}
-        shouldDisableClick={isAddRowDialogOpen || isTsvDeleteDialogOpen}
+        setFilters={setFilters}
+        setFontSize={setFontSize}
+        setItemIndex={setItemIndex}
+        setMarkdownView={setMarkdownView}
         showSaveChangesPrompt={showSaveChangesPrompt}
-        updateTaDetails={updateTaDetails}
-        viewMode={viewMode}
-      />
-    </Card>
+      >
+        <CardContent
+          cardResourceId={cardResourceId}
+          editable={editable && markdownView}
+          errorMessage={
+            isEditing ? 'Saving Resource...' : message || errorMessage
+          }
+          filters={filters}
+          fontSize={fontSize}
+          id={`${id}_content`}
+          item={shownItem}
+          items={listItems}
+          languageId={languageId}
+          markdown={
+            (cardResourceId === 'ta' || cardResourceId === 'tw') &&
+            content.length > 0
+              ? content
+              : markdown
+          } // Adding content value to maintain edit changes even when switching between markdown and html views on tA.
+          markdownView={markdownView}
+          onEdit={updateTempContent}
+          onTsvEdit={onTsvEdit}
+          twlActionButtons={twlRowActionButtons}
+          selectedQuote={selectedQuote}
+          setContent={setContent}
+          setCurrentCheck={setCurrentCheck}
+          setItemIndex={setItemIndexPure}
+          shouldDisableClick={isAddRowDialogOpen || isTsvDeleteDialogOpen}
+          showSaveChangesPrompt={showSaveChangesPrompt}
+          updateTaDetails={updateTaDetails}
+          viewMode={viewMode}
+        />
+      </Card>
+      {/* rendered once, outside Card, which expects a single child */}
+      {TsvDialogs}
+    </>
   )
 }
 
@@ -771,6 +1230,8 @@ ResourceCard.propTypes = {
   disableNavigation: PropTypes.bool,
   errorMessage: PropTypes.string,
   filePath: PropTypes.string,
+  /** tWL and tN: lexicon lookup for the words in the quote selector (see useLexicon) */
+  getLexiconData: PropTypes.func,
   hideMarkdownToggle: PropTypes.bool,
   id: PropTypes.string,
   languageId: PropTypes.string.isRequired,
@@ -784,8 +1245,23 @@ ResourceCard.propTypes = {
    *    isAccessError - is true if this was an error trying to access file and could likely be due to network connection problem
    *    resourceStatus - is object containing details about problems fetching resource */
   onResourceError: PropTypes.func,
+  /** called with the card's resource id after the card saves an edit */
+  onSaved: PropTypes.func,
+  /** tWL and tN: language of the original-language verse ('hbo' or 'el-x-koine') */
+  originalLanguageId: PropTypes.string,
+  /** tWL and tN: verseObjects of the current original-language verse, used to select OrigWords / Quote */
+  origVerseObjects: PropTypes.array,
+  /** tWL and tN: GL quote suggestions in the quote selector, from useGlQuoteHistory */
+  glQuoteHistory: PropTypes.object,
+  /** tWL: the GL bibles' books for the list's GL Quote column (the Literal Translation card's book); null
+   * while loading, undefined to have translation-helps-rcl load them from master */
+  glBooks: PropTypes.array,
+  /** tN: returns the original-language verseObjects for a Reference such as 1:3-4 (or null) */
+  getOrigVerseObjectsForRef: PropTypes.func,
   owner: PropTypes.string.isRequired,
   projectId: PropTypes.string.isRequired,
+  /** load the resource again (and re-check its branches) each time this changes, e.g. after another card saved */
+  reloadCount: PropTypes.number,
   resourceId: PropTypes.string.isRequired,
   selectedQuote: PropTypes.object,
   setCurrentCheck: PropTypes.func,

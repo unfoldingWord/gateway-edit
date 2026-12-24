@@ -23,14 +23,21 @@ export function getOriginalLanguageStr(isNT) {
 }
 
 /**
- * Searches for best lexicon for languageId and then looks for en if lexicon not found for languageId.  Looks for
- *    lexicons first in owner and then in unfoldingWord
- * @param {string} languageId
- * @param {string} server
- * @param {string} owner
- * @param {string} ref
+ * Searches for the best lexicon for languageId, falling back to en if none is found for languageId. Tries these
+ *    owner/language pairs in order and stops at the first whose repo has a json lexicon project (see
+ *    getLexiconData):
+ *    1. owner/languageId
+ *    2. unfoldingWord/languageId
+ *    3. test_org/languageId
+ *    4. owner/en
+ *    5. unfoldingWord/en
+ *    Some pairs are tried twice when owner is unfoldingWord or test_org. Logs an error if nothing is found.
+ * @param {string} languageId - language of the lexicon to look for
+ * @param {string} server - DCS server URL
+ * @param {string} owner - DCS organization to look in first
+ * @param {string} ref - branch or tag of the lexicon repo
  * @param {function} setLexConfig - for saving the found lexicon's configuration
- * @param {boolean} isNT
+ * @param {boolean} isNT - true for the Greek lexicon (ugl), false for the Hebrew lexicon (uhl)
  * @return {Promise<{owner, server, resourceId: string, httpConfig: {cache: {maxAge: number}, timeout: number}, lexiconPath: *, languageId}|null>}
  */
 export async function findBestLexicon(
@@ -48,6 +55,10 @@ export async function findBestLexicon(
     },
     {
       owner: 'unfoldingWord',
+      languageId,
+    },
+    {
+      owner: 'test_org',
       languageId,
     },
     // fall back to en as language
@@ -84,7 +95,15 @@ export async function findBestLexicon(
 }
 
 /**
- * fetch the lexicon repo data
+ * manifest project formats accepted for a lexicon (compared in lower case)
+ * @type {string[]}
+ */
+const LEXICON_FORMATS = ['json', 'application/json']
+
+/**
+ * fetch the lexicon repo data. The repo is accepted only if its manifest has a project whose identifier
+ *   is the lexicon resource id (ugl or uhl) and whose format is one of LEXICON_FORMATS
+ *   ('json' or 'application/json').
  * @param {string} languageId
  * @param {object} httpConfig
  * @param {string} server
@@ -124,7 +143,9 @@ export async function getLexiconData(
   }
 
   if (results?.manifest) {
-    const lexicon = results?.manifest?.projects?.find(item => ((item.identifier === resourceId) && (item.format === 'json')))
+    const lexicon = results?.manifest?.projects?.find(item => (
+      (item.identifier === resourceId) && LEXICON_FORMATS.includes(item.format?.toLowerCase())
+    ))
 
     if (lexicon) {
       let lexiconPath = lexicon?.path
@@ -152,23 +173,75 @@ export async function getLexiconData(
   return null
 }
 
+/**
+ * save the glosses extracted from a lexicon in IndexedDB (gloss-store)
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @param {object} data - glosses keyed by lexicon entry id
+ * @return {Promise<void>}
+ */
 export async function saveToGlossesStore(glossesCachePath, data) {
   await GlossesStore.setItem(glossesCachePath, data)
 }
 
+/**
+ * get the glosses extracted from a lexicon from IndexedDB (gloss-store)
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @return {Promise<object|null>} glosses keyed by lexicon entry id, or null if none are stored
+ */
 export async function fetchFromGlossesStore(glossesCachePath) {
   const data = await GlossesStore.getItem(glossesCachePath)
   return data
 }
 
 /**
- * iterate through strongs numbers and extract glosses from lexicon repo zipped files
+ * key in gloss-store of the repo `updated_at` of the lexicon zip that the stored glosses came from
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @return {string}
+ */
+function getLexiconUpdatedAtKey(glossesCachePath) {
+  return `${glossesCachePath}|updated_at`
+}
+
+/**
+ * get the repo `updated_at` (from the DCS API) of the lexicon zip that is stored, saved by saveLexiconUpdatedAt()
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @return {Promise<string|null>} null if not saved (e.g. the zip was stored before this was added)
+ */
+export async function fetchLexiconUpdatedAt(glossesCachePath) {
+  return GlossesStore.getItem(getLexiconUpdatedAtKey(glossesCachePath))
+}
+
+/**
+ * save the repo `updated_at` (from the DCS API) of the lexicon zip that was just stored
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @param {string} updatedAt - repo `updated_at`, e.g. '2026-11-25T21:50:37Z'
+ * @return {Promise<void>}
+ */
+export async function saveLexiconUpdatedAt(glossesCachePath, updatedAt) {
+  await GlossesStore.setItem(getLexiconUpdatedAtKey(glossesCachePath), updatedAt)
+}
+
+/**
+ * remove the glosses extracted from a lexicon, and its saved `updated_at`, from IndexedDB (gloss-store)
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @return {Promise<void>}
+ */
+export async function removeFromGlossesStore(glossesCachePath) {
+  await GlossesStore.removeItem(glossesCachePath)
+  await GlossesStore.removeItem(getLexiconUpdatedAtKey(glossesCachePath))
+}
+
+/**
+ * iterate through strongs numbers and extract glosses from lexicon repo zipped files. An entry whose file can't
+ *    be read, isn't valid JSON or isn't a JSON object is skipped with a console warning, so one bad file doesn't
+ *    stop the other glosses from loading.
  * @param {string} lexRepoName - name of the current repo (e.g. 'en_ugl')
  * @param {object} origlangLexConfig - config data for current original language lexicon
  * @param {array} strongs - strongs numbers to look up
- * @param {object} lexiconGlosses - unzipped glosses
+ * @param {object} lexiconGlosses - glosses already extracted, keyed by lexicon entry id (e.g. 5 for G00050); new
+ *    glosses are added to it
  * @param {object} repoFiles - zipped files containing gloss data
- * @return {Promise<boolean>}
+ * @return {Promise<boolean>} true if any glosses were added
  */
 export async function extractGlossesFromRepoZip(
   lexRepoName,
@@ -197,18 +270,44 @@ export async function extractGlossesFromRepoZip(
           const fileObject = repoFiles[fullPath]
 
           if (fileObject) { // if strong number found
-            // eslint-disable-next-line no-await-in-loop
-            const fileData = await fileObject.async('string')
-            const gloss = JSON.parse(fileData)
-            gloss.repo = lexRepoName
-            lexiconGlosses[strong] = gloss
-            modified = true
+            try {
+              // eslint-disable-next-line no-await-in-loop
+              const fileData = await fileObject.async('string')
+              const gloss = JSON.parse(fileData)
+
+              if (gloss && (typeof gloss === 'object') && !Array.isArray(gloss)) {
+                gloss.repo = lexRepoName
+                lexiconGlosses[strong] = gloss
+                modified = true
+              } else {
+                console.warn(`extractGlossesFromRepoZip - ${fullPath} is not a JSON object, skipping`)
+              }
+            } catch (e) {
+              console.warn(`extractGlossesFromRepoZip - could not read ${fullPath}, skipping`, e)
+            }
           }
         }
       }
     }
   }
   return modified
+}
+
+/**
+ * get a copy of a gloss with its `brief` text and a line break put before its `long` text. The lexicon popups
+ *    show only `long`, and render it as html, so the line break is a `<br/>`. The gloss is returned unchanged
+ *    if either text is missing or both are the same.
+ * @param {object} gloss - lexicon entry, not modified
+ * @return {object}
+ */
+export function addBriefToLongGloss(gloss) {
+  const brief = gloss?.brief
+  const long = gloss?.long
+
+  if (!brief || !long || (brief === long)) {
+    return gloss
+  }
+  return { ...gloss, long: `${brief}<br/><br/>${long}` }
 }
 
 /**
