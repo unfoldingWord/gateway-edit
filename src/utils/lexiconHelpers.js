@@ -101,9 +101,19 @@ export async function findBestLexicon(
 const LEXICON_FORMATS = ['json', 'application/json']
 
 /**
+ * manifest project identifiers accepted for each lexicon resource id. The Hebrew lexicon may be identified as
+ *   uhl or uhal in the manifest, but its repo name is always `<languageId>_uhl`.
+ * @type {object}
+ */
+const LEXICON_PROJECT_IDS = {
+  ugl: ['ugl'],
+  uhl: ['uhl', 'uhal'],
+}
+
+/**
  * fetch the lexicon repo data. The repo is accepted only if its manifest has a project whose identifier
- *   is the lexicon resource id (ugl or uhl) and whose format is one of LEXICON_FORMATS
- *   ('json' or 'application/json').
+ *   is accepted for the lexicon (ugl for Greek, uhl or uhal for Hebrew, see LEXICON_PROJECT_IDS) and whose
+ *   format is one of LEXICON_FORMATS ('json' or 'application/json'). The returned resourceId is always ugl or uhl.
  * @param {string} languageId
  * @param {object} httpConfig
  * @param {string} server
@@ -143,8 +153,9 @@ export async function getLexiconData(
   }
 
   if (results?.manifest) {
+    const projectIds = LEXICON_PROJECT_IDS[resourceId]
     const lexicon = results?.manifest?.projects?.find(item => (
-      (item.identifier === resourceId) && LEXICON_FORMATS.includes(item.format?.toLowerCase())
+      projectIds.includes(item.identifier) && LEXICON_FORMATS.includes(item.format?.toLowerCase())
     ))
 
     if (lexicon) {
