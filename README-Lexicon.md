@@ -72,11 +72,12 @@ current owner (the organization the user picked). The search is started by the `
 
    When it finds one, it calls `setLexConfig(lexConfig)`. If none works it logs
    `initLexicon() - failure to find <Greek|Hebrew> Lexicon` and returns `null`.
-4. **`getLexiconData(languageId, httpConfig, server, owner, ref, isNT)`** (`lexiconHelpers.js:115`, not the
+4. **`getLexiconData(languageId, httpConfig, server, owner, ref, isNT)`** (`lexiconHelpers.js:125`, not the
    same as the hook's `getLexiconData`) reads the repo's `manifest.yaml` with `core.getResourceManifest()`
    from `scripture-resources-rcl`. The repo is `<languageId>_ugl` for NT, `<languageId>_uhl` for OT
    (`core.getLexiconResourceID()`). It accepts the repo only if the manifest has a project with that
-   identifier **and a `format` of `json` or `application/json`** (case ignored). It returns:
+   identifier (for Hebrew, `uhal` is accepted as well as `uhl`, but the repo name must still be `_uhl`)
+   **and a `format` of `json` or `application/json`** (case ignored). It returns:
 
    ```js
    { httpConfig, server, owner, languageId, resourceId, lexiconPath, ref, origLangId }
@@ -200,7 +201,7 @@ Started by the `useEffect` on `[repository]` (around line 420).
       `zip-core.js`): reads the `ArrayBuffer` from `zip-store` and unzips it with
       **`JSZip.loadAsync()`**. Returns `zip.files`, the entries keyed by path. Does not download.
    3. **`extractGlossesFromRepoZip(lexRepoName, origlangLexConfig, strongs, glosses, files)`**
-      (`lexiconHelpers.js:246`), for each Strong's number:
+      (`lexiconHelpers.js:257`), for each Strong's number:
       - `getStrongsParts()`: splits compound Hebrew numbers;
       - `lexiconEntryIdFromStrongs()` / `lexiconIdFromStrongs()` (`tc-ui-toolkit`): entry id (the Strong's
         number as a number; Greek numbers have an extra last digit, which is dropped: `G00050` → `5`,
