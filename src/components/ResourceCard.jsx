@@ -429,10 +429,10 @@ export default function ResourceCard({
       },
     },
     actions: {
-      updateMergeState,
       setCardsSaving,
       setCardsLoadingUpdate,
       setCardsLoadingMerge,
+      updateMergeState,
     }
   } = useContext(StoreContext)
 

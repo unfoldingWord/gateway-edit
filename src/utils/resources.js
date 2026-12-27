@@ -188,6 +188,11 @@ export async function getLatestBibleRepo(server, org, lang, bible, processError)
   return repo
 }
 
+/**
+ * Creates a promise that resolves after a specified delay
+ * @param {number} ms - The delay in milliseconds
+ * @return {Promise<void>} A promise that resolves after the specified delay
+ */
 export function delay(ms) {
   return new Promise((resolve) =>
     setTimeout(resolve, ms),

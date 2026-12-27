@@ -72,6 +72,7 @@ async function fetchTwlFile({
  * @param {string} params.bookId
  * @param {boolean} params.isNewTestament
  * @param {boolean} params.isOrigBookLoaded - the original-language book is loaded
+ * @param {string} params.literalId - resource ID of the GL's literal bible (e.g. ult, glt or avd)
  * @param {object} params.literalBookObjects - the current book of the literal bible ({ chapters }), as
  *    the Literal Translation card has loaded it (from the user's edit branch when there is one, and
  *    with verses edited in the card); null until it is loaded
@@ -88,6 +89,7 @@ export default function useGlQuoteHistory({
   server,
   owner,
   languageId,
+  literalId,
   appRef,
   bookId,
   isNewTestament,
@@ -96,7 +98,6 @@ export default function useGlQuoteHistory({
   getOrigVerseObjectsForRef,
   token,
 }) {
-  const literalId = languageId === 'en' ? 'ult' : 'glt'
   const bookKey = (enabled && server && owner && languageId && bookId) ? `${server}|${owner}|${languageId}|${literalId}|${appRef}|${bookId}` : ''
   const [state, setState] = useState({ status: 'idle', suggester: null })
   const historyRef = useRef(null)

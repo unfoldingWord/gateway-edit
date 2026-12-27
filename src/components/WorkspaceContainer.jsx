@@ -40,8 +40,10 @@ import {
   getGatewayAppVersion,
   getLatestBibleRepo,
   getResourceBibles,
+  getResourceManifest,
   isRunningInElectronOrElectronite
 } from '@utils/resources'
+import { getBibleRelations, getLiteralBibleId } from '@utils/bibleRelations'
 import { StoreContext } from '@context/StoreContext'
 import { BIBLES_ABBRV_INDEX, isNT } from '@common/BooksOfTheBible'
 import { getLanguage } from '@common/languages'
@@ -151,6 +153,7 @@ function WorkspaceContainer() {
       bibleReference: {
         bookId, chapter, verse,
       },
+      bibleRelations,
       currentLayout,
       enableObsSupport,
       greekRepoUrl,
@@ -171,6 +174,7 @@ function WorkspaceContainer() {
     actions: {
       logout,
       setAuthError,
+      setBibleRelations,
       setCardsLoadingUpdate,
       setCardsLoadingMerge,
       setCardsSaving,
@@ -589,8 +593,8 @@ function WorkspaceContainer() {
   // loads it again on each change to show added, deleted and changed rows
   const [twlSaveCount, setTwlSaveCount] = useState(0)
   const onTwlSaved = useCallback(() => setTwlSaveCount(count => count + 1), [])
+  const literalId = getLiteralBibleId(bibleRelations, languageId)
   const literalBookObjects = useMemo(() => {
-    const literalId = languageId === 'en' ? 'ult' : 'glt'
     const book = literalCardBook
     const isCurrentLiteral = !!book?.bookObjects &&
       book.resourceId?.toLowerCase() === literalId &&
@@ -598,24 +602,24 @@ function WorkspaceContainer() {
       book.languageId === languageId &&
       book.bookId?.toLowerCase() === bookId?.toLowerCase()
     return isCurrentLiteral ? book.bookObjects : null
-  }, [literalCardBook, owner, languageId, bookId])
+  }, [literalCardBook, literalId, owner, languageId, bookId])
 
   // GL books for the tWL list's GL Quote column: the Literal Translation card's book, so the list agrees
   // with the quote selector and follows the user's edit branch (null while it loads). If that card has
   // been switched to another bible, leave it to translation-helps-rcl to load the GL bibles (from master).
   const twlGlBooks = useMemo(() => {
-    const literalId = languageId === 'en' ? 'ult' : 'glt'
     if (literalCardBook && literalCardBook.resourceId?.toLowerCase() !== literalId) {
       return undefined
     }
     return literalBookObjects ? [literalBookObjects] : null
-  }, [literalCardBook, literalBookObjects, languageId])
+  }, [literalCardBook, literalBookObjects, literalId])
 
   const glQuoteHistory = useGlQuoteHistory({
     username: loggedInUser,
     server,
     owner,
     languageId,
+    literalId,
     appRef,
     bookId,
     isNewTestament: isNT(bookId),
@@ -641,7 +645,9 @@ function WorkspaceContainer() {
   }
 
   useEffect(() => {
+    let cancelled = false // set when owner, language, etc. change, so that late responses are ignored
     setState( { workspaceReady: false })
+    setBibleRelations([]) // don't use Bibles from previous owner or language
     setObsSupport(enableObsSupport) // default to enableObsSupport
 
     /**
@@ -679,20 +685,33 @@ function WorkspaceContainer() {
     if (owner && languageId && appRef && server && loggedInUser) {
       enableObsSupport && checkForObsRepo() // if OBS is enabled, check for OBS repo
 
-      /**
-       * open the literal bible for current GL to find out which books have content
-       */
-      getResourceBibles({
+      const resourceRef = {
         bookId,
         chapter,
         verse,
-        // for en GL, we use the ULT translation, other GLs use the GLT
-        resourceId: languageId === 'en' ? 'ult' : 'glt',
         owner,
         languageId,
         ref: appRef,
         server,
+      }
+
+      /**
+       * the tN manifest lists which Bibles are used for current GL, get them before cards are shown.
+       * Then open the literal bible to find out which books have content
+       */
+      getResourceManifest({ ...resourceRef, resourceId: 'tn' }).then(manifest => {
+        const relations = getBibleRelations(manifest?.dublin_core?.relation, languageId)
+        console.log(`WorkspaceContainer - Bibles from ${owner}/${languageId}_tn manifest`, relations)
+
+        if (!cancelled) {
+          setBibleRelations(relations)
+        }
+        return getResourceBibles({ ...resourceRef, resourceId: getLiteralBibleId(relations, languageId) })
       }).then(results => {
+        if (cancelled) {
+          return
+        }
+
         const { bibles, resourceLink } = results
 
         if (bibles?.length) {
@@ -705,10 +724,18 @@ function WorkspaceContainer() {
         }
         setState( { workspaceReady: true })
       }).catch((e) => {
+        if (cancelled) {
+          return
+        }
+
         setState( { workspaceReady: true })
         console.error(`could not fetch literal translation for  ${{languageId, owner, server}}`)
         processError(e.toString())
       })
+    }
+
+    return () => {
+      cancelled = true
     }// eslint-disable-next-line
   }, [owner, languageId, appRef, server, loggedInUser])
 
@@ -794,6 +821,7 @@ function WorkspaceContainer() {
         resourceId: TARGET_LITERAL,
         originalLanguageOwner: scriptureOwner,
       },
+      bibleRelations,
       ...commonScriptureCardConfigs,
       onBookLoaded: setLiteralCardBook,
     }
@@ -824,6 +852,7 @@ function WorkspaceContainer() {
         resourceId: TARGET_SIMPLIFIED,
         originalLanguageOwner: scriptureOwner,
       },
+      bibleRelations,
       ...commonScriptureCardConfigs,
     },
     {
