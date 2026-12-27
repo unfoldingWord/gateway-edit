@@ -19,6 +19,7 @@ import { makeStyles } from '@material-ui/core/styles'
 import {
   fixOccurrence,
   getVersesForRef,
+  getVersesForRefStr,
   NT_ORIG_LANG,
   NT_ORIG_LANG_BIBLE,
   ORIGINAL_SOURCE,
@@ -32,25 +33,39 @@ import {
 } from 'single-scripture-rcl'
 import { DraggableCard, useResourceClickListener } from 'translation-helps-rcl'
 import ResourceCard from '@components/ResourceCard'
-import { getLatestBibleRepo, getResourceBibles } from '@utils/resources'
+import {
+  delay,
+  getElectroniteVersion,
+  getElectronVersion,
+  getGatewayAppVersion,
+  getLatestBibleRepo,
+  getResourceBibles,
+  isRunningInElectronOrElectronite
+} from '@utils/resources'
 import { StoreContext } from '@context/StoreContext'
 import { BIBLES_ABBRV_INDEX, isNT } from '@common/BooksOfTheBible'
 import { getLanguage } from '@common/languages'
 import CircularProgress from '@components/CircularProgress'
 import {
   addNetworkDisconnectError,
-  checkIfNetworkAvailable,
   onNetworkActionButton,
   processNetworkError,
   reloadApp,
 } from '@utils/network'
-import { HTTP_CONFIG } from '@common/constants'
+import {
+  HTTP_CONFIG,
+  LOCAL_NETWORK_DISCONNECTED_ERROR,
+  NETWORK_ERROR,
+  RETRY
+} from '@common/constants'
 import NetworkErrorPopup from '@components/NetworkErrorPopUp'
 import WordAlignerDialog from '@components/WordAlignerDialog'
 import useLexicon from '@hooks/useLexicon'
+import useGlQuoteHistory from '@hooks/useGlQuoteHistory'
 import useWindowDimensions from '@hooks/useWindowDimensions'
 import { translate } from '@utils/lexiconHelpers'
 import { getBuildId } from '@utils/build'
+import { joinVerseObjects } from '@utils/origQuoteHelpers'
 import {getMonitor} from "@utils/monitor";
 import {AuthContext} from "@context/AuthContext";
 import ErrorPopup from "@components/ErrorPopUp";
@@ -67,14 +82,15 @@ const useStyles = makeStyles(() => ({
   },
   dragIndicator: {},
 }))
+
 const wordAlignmentScreenRatio = 0.9
 const wordAlignmentMaxHeightPx = 1000
-
-const buildId = getBuildId()
-console.log(`Gateway Edit App Version`, buildId)
-
+const maximumWaitTime = 15; // time to wait before checking for merge status changes.  Resets on navigation
 const OFFLINE_TIMEOUT = 5000; // Move timeout constant outside component
 
+const buildId = getBuildId()
+
+console.log(`Gateway Edit App Version`, buildId)
 // Move these handlers outside the component
 const handleError = (event) => {
   console.warn(`[WorkspaceContainer] Error:`, {
@@ -84,10 +100,6 @@ const handleError = (event) => {
     colno: event.colno,
     error: event.error?.stack,
   })
-}
-
-const handleOnline = () => {
-  console.warn('[WorkspaceContainer] Online')
 }
 
 function WorkspaceContainer() {
@@ -101,7 +113,9 @@ function WorkspaceContainer() {
     scriptureReference: {},
     wordAlignerStatus: null,
     workspaceReady: false,
+    isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   })
+  const [checkMergeState, setCheckMergeState] = useState(false)
 
   const {
     currentVerseReference,
@@ -110,6 +124,7 @@ function WorkspaceContainer() {
     scriptureReference,
     wordAlignerStatus,
     workspaceReady,
+    isOnline,
   } = state
 
   function setState(newState) {
@@ -151,7 +166,7 @@ function WorkspaceContainer() {
       server,
       supportedBibles,
       taArticle,
-      tokenNetworkError,
+      tokenNetworkError, // authentication error
       useUserLocalStorage,
     },
     actions: {
@@ -192,14 +207,13 @@ function WorkspaceContainer() {
     httpConfig: HTTP_CONFIG,
   })
 
-  const minWaitMinites = 5;
-
   const { actions: { checkUserAuthentication } } = useContext(AuthContext)
 
   const { actions: { fetchGlossesForVerse, getLexiconData } } = useLexicon({
     bookId,
     languageId,
     server,
+    owner,
   })
 
   /**
@@ -261,7 +275,7 @@ function WorkspaceContainer() {
 
           // only do check if not first verse navigation
           if (scriptureReference && Object.keys(scriptureReference).length) {
-            mergeValidationCheck()
+            setCheckMergeState(true)
           }
         }
   },[chapter, verse, bookId, currentVerseReference])
@@ -275,8 +289,67 @@ function WorkspaceContainer() {
     processNetworkError(errorMessage, httpCode, logout, router, setNetworkError, setLastError )
   }
 
+  /**
+   * Updates the state to include the provided network error message or object.
+   *
+   * @param {string|Object} error - The network error to be set, can be an error message or an error object.
+   * @return {void} This method does not return a value.
+   */
   function setNetworkError( error ) {
     setState( { networkError: error })
+  }
+
+  /**
+   * Attempts to recheck the network connectivity and updates the network or merge state accordingly.
+   *
+   * @param {Error} networkDisconnectError - The error object representing the network disconnection error.
+   * @return {void} This function does not return any value.
+   */
+  async function retryNetworkCheck(networkDisconnectError) {
+    setNetworkError(null)
+    await delay(1000);
+    const networkDisconnectError_ = { ...networkDisconnectError }
+
+    const currentOnline =
+      typeof navigator !== 'undefined'
+        ? navigator.onLine
+        : isOnline
+
+    if (!currentOnline) {
+      await delay(1000);
+      setNetworkError(networkDisconnectError_)
+      return
+    }
+
+    setCheckMergeState(true)
+  }
+
+  /**
+   * Displays a network disconnect error popup with retry functionality.
+   *
+   * Creates a modal error dialog when the application detects a network disconnection.
+   * The dialog provides options to close the error or retry the network connection check.
+   *
+   * @returns {JSX.Element} An ErrorPopup component configured for network disconnect errors
+   */
+  function showNetworkDisconnectError() {
+    const retryButtonStr = RETRY
+    const retryDefault = true // if retry button enabled, make it default button
+    const closeButtonDefault = !retryDefault // otherwise close button is default
+    const networkDisconnectError = {...networkError}
+
+    return (
+      <ErrorPopup
+        title={NETWORK_ERROR}
+        message={networkError.errorMessage}
+        closeButtonDefault={closeButtonDefault}
+        hideClose={false}
+        onClose={() => { setNetworkError(null) }}
+        actionButtonStr={retryButtonStr}
+        actionButtonDefault={true}
+        onActionButton={() => retryNetworkCheck(networkDisconnectError)}
+      />
+    )
   }
 
   /**
@@ -302,7 +375,7 @@ function WorkspaceContainer() {
           actionButton2Str={translate('retry')}
           onActionButton2={() => {
             setAuthError(false);
-            mergeValidationCheck();
+            setCheckMergeState(true);
           }}
         />)
     } else
@@ -322,16 +395,22 @@ function WorkspaceContainer() {
         />
       )
     } else if (networkError) { // for all other workspace network errors
-      return (
-        <NetworkErrorPopup
-          networkError={networkError}
-          setNetworkError={setNetworkError}
-          onActionButton={onNetworkActionButton}
-          hideClose={false}
-          /* show reload if send feedback not enabled */
-          onRetry={!networkError.actionButtonText ? reloadApp : null}
-        />
-      )
+      const offlineError = (networkError.errorMessage === LOCAL_NETWORK_DISCONNECTED_ERROR)
+      if (offlineError) {
+        console.log(`showNetworkError() - offline: ${offlineError}`)
+        return showNetworkDisconnectError()
+      } else {
+        return (
+          <NetworkErrorPopup
+            networkError={networkError}
+            setNetworkError={setNetworkError}
+            onActionButton={onNetworkActionButton}
+            hideClose={false}
+            /* show reload if send feedback not enabled */
+            onRetry={!networkError.actionButtonText ? reloadApp : null}
+          />
+        )
+      }
     }
     return null
   }
@@ -341,6 +420,7 @@ function WorkspaceContainer() {
   // Use useCallback for the offline handler since it needs access to component state
   const handleOffline = useCallback(() => {
     console.warn('[WorkspaceContainer] Offline');
+    setState({ isOnline: false });
 
     // Clear any existing timer first
     if (offlineTimer) {
@@ -363,9 +443,14 @@ function WorkspaceContainer() {
     setOfflineTimer(timer);
   }, [offlineTimer, logout, router, setNetworkError, setLastError]);
 
+  const handleOnline = () => {
+    console.warn('[WorkspaceContainer] Online')
+  }
+
   // Update the online handler to use notistack
   const handleOnlineWithCleanup = useCallback(() => {
     handleOnline();
+    setState({ isOnline: true });
 
     if (offlineTimer) {
       clearTimeout(offlineTimer);
@@ -468,6 +553,79 @@ function WorkspaceContainer() {
     useUserLocalStorage,
   }
 
+  // original-language verse(s) for the current reference, used by the tWL and tN cards to
+  // select OrigWords / Quote. Null until the original-language book has loaded.
+  const twlOriginalLanguageId = isNT(bookId) ? NT_ORIG_LANG : OT_ORIG_LANG
+  const twlOrigVerseObjects = useMemo(() => {
+    if (!originalScriptureBookObjects || originalScriptureBookObjects.fetchedBook !== bookId || !chapter || !verse) {
+      return null
+    }
+    const verses = getVersesForRef({ chapter, verse }, originalScriptureBookObjects, twlOriginalLanguageId)
+    const verseObjectsList = (verses || []).map(verseRef => verseRef?.verseData?.verseObjects).filter(Boolean)
+    return verseObjectsList.length ? joinVerseObjects(verseObjectsList) : null
+  }, [originalScriptureBookObjects, bookId, chapter, verse, twlOriginalLanguageId])
+
+  /**
+   * original-language verse(s) for a TSV row's Reference, such as `1:3` or the range `1:3-4`,
+   * so a tN Quote can be checked against every verse of its note
+   * @param {string} refStr - <chapter>:<verse or range>
+   * @return {object[]|null} verseObjects, or null if the book isn't loaded or there is no such verse
+   */
+  const getOrigVerseObjectsForRef = useCallback((refStr) => {
+    if (!refStr || !originalScriptureBookObjects || originalScriptureBookObjects.fetchedBook !== bookId || /intro/.test(refStr)) {
+      return null
+    }
+    const verses = getVersesForRefStr(refStr, originalScriptureBookObjects, twlOriginalLanguageId)
+    const verseObjectsList = (verses || []).map(verseRef => verseRef?.verseData?.verseObjects).filter(Boolean)
+    return verseObjectsList.length ? joinVerseObjects(verseObjectsList) : null
+  }, [originalScriptureBookObjects, bookId, twlOriginalLanguageId])
+
+  // original-language suggestions for a GL quote in the quote selector (plans/gl-quote-suggestions.md)
+  // the book the Literal Translation card has loaded (from the user's edit branch when there is one),
+  // for GL quote suggestions; used only while it is the literal bible (ULT/GLT) of the current owner,
+  // GL and book, since the user can switch that card to another bible
+  const [literalCardBook, setLiteralCardBook] = useState(null)
+
+  // counts the tWL card's saves; the tW Article card loads its own copy of the tWL file, so it
+  // loads it again on each change to show added, deleted and changed rows
+  const [twlSaveCount, setTwlSaveCount] = useState(0)
+  const onTwlSaved = useCallback(() => setTwlSaveCount(count => count + 1), [])
+  const literalBookObjects = useMemo(() => {
+    const literalId = languageId === 'en' ? 'ult' : 'glt'
+    const book = literalCardBook
+    const isCurrentLiteral = !!book?.bookObjects &&
+      book.resourceId?.toLowerCase() === literalId &&
+      book.owner?.toLowerCase() === owner?.toLowerCase() &&
+      book.languageId === languageId &&
+      book.bookId?.toLowerCase() === bookId?.toLowerCase()
+    return isCurrentLiteral ? book.bookObjects : null
+  }, [literalCardBook, owner, languageId, bookId])
+
+  // GL books for the tWL list's GL Quote column: the Literal Translation card's book, so the list agrees
+  // with the quote selector and follows the user's edit branch (null while it loads). If that card has
+  // been switched to another bible, leave it to translation-helps-rcl to load the GL bibles (from master).
+  const twlGlBooks = useMemo(() => {
+    const literalId = languageId === 'en' ? 'ult' : 'glt'
+    if (literalCardBook && literalCardBook.resourceId?.toLowerCase() !== literalId) {
+      return undefined
+    }
+    return literalBookObjects ? [literalBookObjects] : null
+  }, [literalCardBook, literalBookObjects, languageId])
+
+  const glQuoteHistory = useGlQuoteHistory({
+    username: loggedInUser,
+    server,
+    owner,
+    languageId,
+    appRef,
+    bookId,
+    isNewTestament: isNT(bookId),
+    isOrigBookLoaded: !!originalScriptureBookObjects && originalScriptureBookObjects.fetchedBook === bookId,
+    literalBookObjects,
+    getOrigVerseObjectsForRef,
+    token: authentication?.token?.sha1,
+  })
+
   const commonResourceCardConfigs = {
     appRef,
     authentication,
@@ -514,7 +672,7 @@ function WorkspaceContainer() {
         }
         setObsSupport(foundObs)
       }).catch((e) => {
-        console.log(`could not fetch OBS translation for  ${{languageId, owner, server}}`)
+        console.log(`could not fetch OBS translation for  ${{languageId, owner, server}}`, e)
         setObsSupport(false)
       })
     }
@@ -557,6 +715,22 @@ function WorkspaceContainer() {
 
   useEffect(() => { // run once at initialization
     setTranslate(translate)
+
+    const runningInElectron = isRunningInElectronOrElectronite();
+    console.log(`WorkspaceContainer - running in Electron/Electronite: ${runningInElectron}`);
+    if (runningInElectron) {
+      const electronVersion = getElectronVersion();
+      const electroniteVersion = getElectroniteVersion();
+      if (electroniteVersion) {
+        console.log(`WorkspaceContainer - Electronite version: ${electroniteVersion}`);
+        const gatewayAppVersion = getGatewayAppVersion();
+        if (gatewayAppVersion) {
+          console.log(`WorkspaceContainer - detected running Gateway App version: ${gatewayAppVersion}`);
+        }
+      } else {
+        console.log(`WorkspaceContainer - Electron version: ${electronVersion}`);
+      }
+    }
 
     const missingOrignalBibles = !hebrewRepoUrl || !greekRepoUrl
 
@@ -623,6 +797,7 @@ function WorkspaceContainer() {
       },
       bibleRelations,
       ...commonScriptureCardConfigs,
+      onBookLoaded: setLiteralCardBook,
     }
 
   const cards = [
@@ -664,6 +839,11 @@ function WorkspaceContainer() {
       setCurrentCheck: setCurrentCheck,
       selectedQuote: selectedQuote,
       updateTaDetails: updateTaDetails,
+      origVerseObjects: twlOrigVerseObjects,
+      getOrigVerseObjectsForRef,
+      originalLanguageId: twlOriginalLanguageId,
+      getLexiconData,
+      glQuoteHistory,
       loggedInUser: loggedInUser,
       authentication: authentication,
       setSavedChanges: setSavedChanges,
@@ -694,6 +874,12 @@ function WorkspaceContainer() {
       filePath: null,
       setCurrentCheck: setCurrentCheck,
       selectedQuote: selectedQuote,
+      origVerseObjects: twlOrigVerseObjects,
+      originalLanguageId: twlOriginalLanguageId,
+      getLexiconData,
+      glQuoteHistory,
+      glBooks: twlGlBooks,
+      onSaved: onTwlSaved,
       disableFilters: true,
       disableNavigation: true,
       hideMarkdownToggle: true,
@@ -711,6 +897,7 @@ function WorkspaceContainer() {
       resourceId: 'twl',
       projectId: bookId,
       filePath: null,
+      reloadCount: twlSaveCount,
       setCurrentCheck: setCurrentCheck,
       selectedQuote: selectedQuote,
       disableFilters: true,
@@ -789,30 +976,55 @@ function WorkspaceContainer() {
    *
    * @return {void} This method does not return a value.
    */
-  function mergeValidationCheck() {
+  async function mergeValidationCheck() {
+    const navigatorDefined = navigator !== undefined;
+    let offline_ = !isOnline
+    if (!navigatorDefined) {
+      console.log(`WorkspaceContainer.mergeValidationCheck - navigator not Defined`);
+    } else { // navigator defined
+      offline_ = !navigator.onLine
+    }
+
+    if (offline_) {
+      console.log(`WorkspaceContainer.mergeValidationCheck - navigator not online`);
+      return;
+    }
+
+    const results = await checkUserAuthentication()
+
     const monitor = getMonitor();
     monitor.reset();
-    // this queries that DCS API version to see if connected to internet (does not need to be logged in)
-    checkIfNetworkAvailable().then((status) => {
-      if (status.online) {
-        checkUserAuthentication().then((results) => {
-          if (results.otherError) {
-            console.log(`WorkspaceContainer.mergeValidationCheck - networking problem, could not validate login`);
-            return;
-          }
-          if (!results.authenticated || results.authenticationError) {
-            console.log(`WorkspaceContainer.mergeValidationCheck - failed verifyLogin=`, results);
-            setAuthError(true);
-          } else {
-            console.log(`WorkspaceContainer.mergeValidationCheck - valid login auth, check for merge conflicts mergeCheck = ${mergeCheck}`);
-            updateMergeCheck();
-          }
-        })
-      } else {
-        console.warn(`WorkspaceContainer.mergeValidationCheck - network unavailable, skipping login validation`);
-      }
-    })
+
+    if (results.otherError) {
+      console.log(`WorkspaceContainer.mergeValidationCheck - networking problem, could not validate login`);
+    } else
+    if (results.authenticated) {
+      console.log(`WorkspaceContainer.mergeValidationCheck - valid login auth, check for merge conflicts mergeCheck = ${mergeCheck}`);
+      updateMergeCheck();
+    } else { // response not authenticated
+      console.log(`WorkspaceContainer.mergeValidationCheck - failed verifyLogin=`, results);
+      setAuthError(true);
+    }
   }
+
+useEffect(() => {
+  if (!checkMergeState) return
+
+  let cancelled = false
+
+  const runCheck = async () => {
+    await mergeValidationCheck()
+    if (!cancelled) {
+      setCheckMergeState(false)
+    }
+  }
+
+  runCheck()
+
+  return () => {
+    cancelled = true
+  }
+}, [checkMergeState])
 
   /**
    * Handles timeout callback logic for managing app inactivity and login validation.
@@ -823,8 +1035,17 @@ function WorkspaceContainer() {
    */
   function timeoutCallback(actualTimerElapsedMin, minSinceMonitorStart) {
     console.log(`WorkspaceContainer.timeoutCallback - app unpaused ${actualTimerElapsedMin} minutes, elapsedTimeSinceValidation is ${minSinceMonitorStart}`);
-    mergeValidationCheck();
+    setCheckMergeState(true);
   }
+
+  /**
+   * Effect hook that manages cleanup when component unmounts.
+   */
+  useEffect(() => {
+    return () => {
+      getMonitor().stop()
+    }
+  }, [])
 
   /**
    * Effect hook that loads and caches original scripture book data.
@@ -879,7 +1100,6 @@ function WorkspaceContainer() {
       const monitor = getMonitor()
       if (!monitor.initialized()) {
         console.log(`WorkspaceContainer - initializing Monitor`)
-        const maximumWaitTime = 15; // time to wait before checking for merge status changes.  Resets on navigation
         monitor.start(timeoutCallback, maximumWaitTime)
       }
     }
