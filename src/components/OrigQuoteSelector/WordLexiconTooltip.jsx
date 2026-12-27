@@ -64,15 +64,20 @@ export default function WordLexiconTooltip({
       componentsProps={{
         tooltip: {
           sx: {
-            bgcolor: 'background.paper',
-            color: 'text.primary',
-            border: '1px solid',
-            borderColor: 'divider',
-            boxShadow: 3,
-            maxWidth: 420,
-            fontSize: '0.9rem',
-            fontWeight: 'normal',
-            p: 1.5,
+            // TRICKY - Material-UI v4 and MUI v5 tooltips share the global class MuiTooltip-tooltip, and the
+            // order of their style sheets differs between dev and production. The doubled class makes these
+            // styles win over the v4 ones (dark background, small text) in either order.
+            '&&': {
+              bgcolor: 'background.paper',
+              color: 'text.primary',
+              border: '1px solid',
+              borderColor: 'divider',
+              boxShadow: 3,
+              maxWidth: 420,
+              fontSize: '0.9rem',
+              fontWeight: 'normal',
+              p: 1.5,
+            },
           },
         },
       }}
