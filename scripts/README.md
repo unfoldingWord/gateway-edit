@@ -10,6 +10,8 @@
 
 The website is not bundled in the app, so an internet connection is required.
 
+The macOS app requires macOS 13 or later.
+
 ## Versions
 
 There are two variants:
@@ -68,10 +70,8 @@ After a build, `gatewayedit-desktop/` holds the variant that was built last. On 
 ```bash
 cd scripts/gatewayedit-desktop
 yarn install
-./node_modules/electronite/dist/Electron.app/Contents/MacOS/Electron .
+yarn start
 ```
-
-**Do not use `yarn start` to test fonts.** It currently launches the standard `electron` package, which has no Graphite support, because the `electronite` command uses `electron` when both are installed. Packaged macOS builds use Electronite.
 
 To test a local copy of the website, start it with `yarn dev`, then enter this in the desktop app's developer console:
 
@@ -83,5 +83,7 @@ window.location = 'http://localhost:3000/'
 
 In both `mac-build/package.json` and `win-build/package.json`:
 
-1. Update `electronite` (its version ends in `-graphite`) and `electron` to matching versions.
+1. Update `electronite` (its version ends in `-graphite`).
 2. Increase `version`, which is the desktop app's version.
+
+Do not add the standard `electron` package. When both are installed, `yarn start` launches `electron`, which has no Graphite support. Recent `electron` versions also need a newer Node.js than CI uses. The build scripts work out the matching Electron version from the `electronite` version.

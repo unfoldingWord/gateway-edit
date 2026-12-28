@@ -112,7 +112,7 @@ Runs the gatewayEdit website in Electronite instead of a browser. See [scripts/R
 - Final installs are in folder: `./dist`
 
 ### Upgrading Electronite:
-- update `electron` and `electronite` versions in `devDependencies` (note that electronite has `-graphite` extension):
+- update `electronite` version in `devDependencies` (note that electronite has `-graphite` extension):
   - MacOs: `scripts/mac-build/package.json`
   - Windows: `scripts/win-build/package.json`
 - also bump version number in the above files
