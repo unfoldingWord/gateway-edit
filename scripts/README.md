@@ -23,6 +23,7 @@ There are two variants:
 
 The website chooses the server, not the wrapper. The default applies until a server is selected; after that, the saved choice is used. A `?server=QA` or `?server=PROD` URL parameter changes it.
 
+### Build Scripts
 Run these commands from the repository root:
 
 | Platform | Architecture | Production | QA | Built by CI |
@@ -65,7 +66,7 @@ Links that open a new window open in the system browser.
 
 ## Running without an installer
 
-After a build, `gatewayedit-desktop/` holds the variant that was built last. On macOS:
+After a build (see scripts in `Build Scripts` above, and run appropriate build script), `gatewayedit-desktop/` holds the variant that was built last. On macOS:
 
 ```bash
 cd scripts/gatewayedit-desktop
