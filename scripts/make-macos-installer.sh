@@ -83,6 +83,8 @@ const productName = process.env.APP_NAME || "GatewayEditElectron";
 pkg.build = {
   productName,
   appId: process.env.APP_ID || "com.example.gatewayedit",
+  // electron-builder cannot detect electronite, so give it the matching Electron version
+  electronVersion: pkg.devDependencies.electronite.replace(/-graphite.*$/, ''),
   mac: {
     category: "public.app-category.productivity",
     target: [

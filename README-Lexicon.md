@@ -36,9 +36,9 @@ Both stores are in IndexedDB, so they survive page reloads.
 
 | Store | What | Key | Managed by |
 |---|---|---|---|
-| `zip-store` | the downloaded lexicon repo zip (raw `ArrayBuffer`) | `<server>/<owner>/<repo>/archive/<branch>.zip` (`zipUri()`) | gitea-react-toolkit |
-| `gloss-store` | glosses extracted so far, as parsed objects keyed by entry id | `<server>/<owner>/<languageId>_<resourceId>/<ref>` (`getGlossesCachePath()`) | `saveToGlossesStore()` / `fetchFromGlossesStore()` / `removeFromGlossesStore()` in `lexiconHelpers.js` |
-| `gloss-store` | the repo's `updated_at` (from the DCS API) when its zip was downloaded | the key above + `\|updated_at` | `saveLexiconUpdatedAt()` / `fetchLexiconUpdatedAt()` in `lexiconHelpers.js` |
+| `zip-store` | the downloaded lexicon repo zip (raw `ArrayBuffer`) | `<server>/<owner>/<repo>/archive/<tag>.zip` (`zipUri()`) | gitea-react-toolkit |
+| `gloss-store` | glosses extracted so far, as parsed objects keyed by entry id | `<server>/<owner>/<languageId>_<repoResourceId>/<ref>` (`getGlossesCachePath()`) | `saveToGlossesStore()` / `fetchFromGlossesStore()` / `removeFromGlossesStore()` in `lexiconHelpers.js` |
+| `gloss-store` | the publish date of the release that was downloaded | the key above + `\|released_at` | `saveLexiconReleasedAt()` / `fetchLexiconReleasedAt()` in `lexiconHelpers.js` |
 
 In memory, the glosses loaded so far are kept in `lexiconGlossesRef.current` in `useLexicon`.
 
@@ -55,11 +55,11 @@ current owner (the organization the user picked). The search is started by the `
    `initLexiconForTestament(isNT_, owner)` for the current book's testament. It waits another 1 s and calls
    `initLexiconForTestament(!isNT_, owner)` for the other testament.
 2. **`initLexiconForTestament(isNT, owner)`** (`useLexicon.jsx:378`) calls
-   `findBestLexicon(languageId, server, owner || 'test_org', 'master', setLexicon, isNT)`, where
+   `findBestLexicon(languageId, server, owner || 'test_org', setLexicon, isNT)`, where
    `setLexicon` is `setGreekLexConfig` or `setHebrewLexConfig`. If nothing is found it sets the testament's
    error with `setOrigLangError()`.
-3. **`findBestLexicon()`** (`lexiconHelpers.js:43`) tries these owners and languages in order, on branch
-   `master`, and stops at the first that works:
+3. **`findBestLexicon()`** (`lexiconHelpers.js:43`) tries these owners and languages in order and stops at the first that
+   works:
    1. `<owner>` / `<languageId>`
    2. `unfoldingWord` / `<languageId>`
    3. `test_org` / `<languageId>`
@@ -72,16 +72,23 @@ current owner (the organization the user picked). The search is started by the `
 
    When it finds one, it calls `setLexConfig(lexConfig)`. If none works it logs
    `initLexicon() - failure to find <Greek|Hebrew> Lexicon` and returns `null`.
-4. **`getLexiconData(languageId, httpConfig, server, owner, ref, isNT)`** (`lexiconHelpers.js:125`, not the
+4. **`getLexiconData(languageId, httpConfig, server, owner, isNT)`** (`lexiconHelpers.js:125`, not the
    same as the hook's `getLexiconData`) reads the repo's `manifest.yaml` with `core.getResourceManifest()`
-   from `scripture-resources-rcl`. The repo is `<languageId>_ugl` for NT, `<languageId>_uhl` for OT
-   (`core.getLexiconResourceID()`). It accepts the repo only if the manifest has a project with that
-   identifier (for Hebrew, `uhal` is accepted as well as `uhl`, but the repo name must still be `_uhl`)
+   from `scripture-resources-rcl`. The repo is `<languageId>_ugl` for NT. For OT it tries
+   `<languageId>_uhal` first, then `<languageId>_uhl` if that repo is missing or not usable, before
+   `findBestLexicon()` moves on to the next pair. For each repo, `getLatestRelease()` gets the latest release from
+   `/api/v1/repos/<owner>/<repo>/releases/latest`. **A repo with no release is skipped**: branches are never
+   used. The manifest is read at the release's tag. It accepts a repo only if the manifest has a project with
+   identifier `ugl` for NT, or `uhl` or `uhal` for OT (either one, whatever the repo name),
    **and a `format` of `json` or `application/json`** (case ignored). It returns:
 
    ```js
-   { httpConfig, server, owner, languageId, resourceId, lexiconPath, ref, origLangId }
+   { httpConfig, server, owner, languageId, resourceId, repoResourceId, lexiconPath, ref, releasedAt, origLangId }
    ```
+
+   `resourceId` is always `ugl` or `uhl`, because it is matched with the lexicon id of Strong's numbers.
+   `repoResourceId` (`ugl`, `uhal` or `uhl`) is the ending of the repo name.
+   `ref` is the release tag (e.g. `v0.3.1`) and `releasedAt` is its publish date.
 
    `lexiconPath` is the project's `path` without a leading `./`. `origLangId` is `el-x-koine` or `hbo`.
 
@@ -94,7 +101,7 @@ the current book's testament (`getOriginalLanguageConfig()`).
 
 ```js
 useRepository({
-  full_name: lexRepoFullName,   // `${owner}/${languageId}_${resourceId}`, e.g. unfoldingWord/en_ugl
+  full_name: lexRepoFullName,   // `${owner}/${languageId}_${repoResourceId}`, e.g. unfoldingWord/en_ugl
   branch: origlangLexConfig?.ref,
   config: origlangLexConfig,
   repository,                   // useLexicon state, null until set
@@ -132,34 +139,33 @@ Started by the `useEffect` on `[repository]` (around line 420).
    that arrives while another load is running is loaded when that load finishes. It:
    1. checks for the zip: **`isLexiconRepoCached()`** → `getGlossFromCachedLexicon(1)` →
       `unzipFileFromCachedLexicon('1.json')` → `lexiconProps.actions.fileFromZip('<lexiconPath>/1.json')`;
-   2. checks that the stored data is up to date: compares `repository.updated_at` with
-      **`fetchLexiconUpdatedAt()`**. If they differ, removes the old glosses (**`removeFromGlossesStore()`**)
+   2. checks that the stored data is up to date: compares `origlangLexConfig.releasedAt` with
+      **`fetchLexiconReleasedAt()`**. If they differ, removes the old glosses (**`removeFromGlossesStore()`**)
       and the old zip (**`lexiconProps.actions.removeZip()`**). See "Keeping the zip up to date" below;
    3. loads the glosses already extracted: `fetchFromGlossesStore(getGlossesCachePath())`;
    4. if the zip isn't stored, downloads it with **`lexiconProps.actions.storeZip()`**, checks again, and if
-      it's there saves `repository.updated_at` with **`saveLexiconUpdatedAt()`**;
+      it's there saves `releasedAt` with **`saveLexiconReleasedAt()`**;
    5. if the lexicon changed while it was loading (`lexKeyRef.current` is no longer the key it started
       with), drops the results;
    6. if the zip is now there: `updateLexiconGlosses(lexiconWords)`, `setLexCacheInit(true)`,
-      `setOrigLangError(null)`;
+      `setOrigLangError(null)`, `removeOtherLexiconVersions()`;
    7. otherwise: sets the error `Could not load <Greek|Hebrew> lexicon repo zip: <cache path>`.
 
-2. **Keeping the zip up to date.** The lexicon branch is always `master`, so the zip's key never changes when
-   the lexicon is updated. Instead, `useRepository` reads the repo from the DCS API on every page load
-   (`readRepo()`, with `noCache: true`), and its `updated_at` changes when the repo is updated (for example
-   when commits are pushed). `loadLexiconDataForRepo()` saves `updated_at` with the zip, and on later loads:
+2. **Keeping the zip up to date.** Step 1 looks up the latest release on every page load, so a new release is
+   found the next time the app loads. Its tag is part of the zip and gloss keys, so it is downloaded as a new
+   entry. `loadLexiconDataForRepo()` also saves the release's publish date, in case the same tag is published
+   again:
 
-   | Stored `updated_at` | Result |
+   | Stored publish date | Result |
    |---|---|
-   | same as the repo's | the stored zip and glosses are used; nothing is downloaded |
+   | same as the release's | the stored zip and glosses are used; nothing is downloaded |
    | different | the zip and the glosses extracted from it are removed, and the zip is downloaded again |
-   | none (zip stored before this check was added) | as for "different": one download to bring it up to date |
-   | the repo has no `updated_at` | the stored zip is kept (the old behavior) |
+   | none | as for "different" |
 
    The glosses are removed together with the zip because `extractGlossesFromRepoZip()` skips entries that are
-   already stored, so glosses from the old zip would otherwise outlive it. `updated_at` also changes for
-   repo changes that don't touch the lexicon (for example settings, or pushes to other branches); those cost
-   an extra download but give the same glosses.
+   already stored, so glosses from the old zip would otherwise outlive it. Once the lexicon is loaded,
+   **`removeOtherLexiconVersions()`** removes the zips and glosses of the repo's other versions (older
+   releases, and the `master` branch used before releases).
 
 3. The download, in gitea-react-toolkit:
 
@@ -176,7 +182,7 @@ Started by the `useEffect` on `[repository]` (around line 420).
                └─ zipStore.setItem(zipUri(...), arrayBuffer)    raw, not parsed
    ```
 
-   Example URL: `https://git.door43.org/unfoldingWord/en_ugl/archive/master.zip`.
+   Example URL: `https://git.door43.org/unfoldingWord/en_ugl/archive/v0.6.zip`.
 
    The URL pieces come from `origlangLexConfig` (server, branch = `ref`) and from the repo DCS returned in
    step 2 (owner, name), so `findBestLexicon()` in step 1 decides which repo is downloaded.

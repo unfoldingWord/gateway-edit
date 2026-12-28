@@ -78,6 +78,8 @@ const productName = process.env.APP_NAME || "GatewayEdit";
 pkg.build = {
   productName,
   appId: process.env.APP_ID || "com.example.gatewayedit",
+  // electron-builder cannot detect electronite, so give it the matching Electron version
+  electronVersion: pkg.devDependencies.electronite.replace(/-graphite.*$/, ''),
   win: {
     target: ["nsis"]
   },
@@ -147,7 +149,7 @@ $INSTALLER_SCRIPT = ""
 if ($arch -eq "x64") {
     $INSTALLER_SCRIPT = "nsis:win-x64"
 } else {
-    $INSTALLER_SCRIPT = "dist:win-arm64"
+    $INSTALLER_SCRIPT = "nsis:win-arm64"
 }
 
 $env:APP_NAME = $APP_NAME

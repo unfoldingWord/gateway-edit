@@ -1,4 +1,5 @@
 import localforage from 'localforage'
+import { get, removeRepoZip } from 'gitea-react-toolkit'
 import { core } from 'scripture-resources-rcl'
 import { HTTP_CONFIG } from '@common/constants'
 import { Localization } from 'enhanced-word-aligner-rcl'
@@ -24,7 +25,7 @@ export function getOriginalLanguageStr(isNT) {
 
 /**
  * Searches for the best lexicon for languageId, falling back to en if none is found for languageId. Tries these
- *    owner/language pairs in order and stops at the first whose repo has a json lexicon project (see
+ *    owner/language pairs in order and stops at the first whose repo has a release with a json lexicon project (see
  *    getLexiconData):
  *    1. owner/languageId
  *    2. unfoldingWord/languageId
@@ -35,7 +36,6 @@ export function getOriginalLanguageStr(isNT) {
  * @param {string} languageId - language of the lexicon to look for
  * @param {string} server - DCS server URL
  * @param {string} owner - DCS organization to look in first
- * @param {string} ref - branch or tag of the lexicon repo
  * @param {function} setLexConfig - for saving the found lexicon's configuration
  * @param {boolean} isNT - true for the Greek lexicon (ugl), false for the Hebrew lexicon (uhl)
  * @return {Promise<{owner, server, resourceId: string, httpConfig: {cache: {maxAge: number}, timeout: number}, lexiconPath: *, languageId}|null>}
@@ -44,7 +44,6 @@ export async function findBestLexicon(
   languageId,
   server,
   owner,
-  ref,
   setLexConfig,
   isNT) {
   const OrigLang = getOriginalLanguageStr(isNT)
@@ -77,7 +76,7 @@ export async function findBestLexicon(
     const searchLang = search.languageId
     const searchOwner = search.owner
     // eslint-disable-next-line no-await-in-loop
-    lexConfig = await getLexiconData(searchLang, HTTP_CONFIG, server, searchOwner, ref, isNT)
+    lexConfig = await getLexiconData(searchLang, HTTP_CONFIG, server, searchOwner, isNT)
 
     if (lexConfig) {
       setLexConfig && setLexConfig(lexConfig)
@@ -102,7 +101,7 @@ const LEXICON_FORMATS = ['json', 'application/json']
 
 /**
  * manifest project identifiers accepted for each lexicon resource id. The Hebrew lexicon may be identified as
- *   uhl or uhal in the manifest, but its repo name is always `<languageId>_uhl`.
+ *   uhl or uhal in the manifest, whichever of the two its repo name ends in.
  * @type {object}
  */
 const LEXICON_PROJECT_IDS = {
@@ -111,23 +110,62 @@ const LEXICON_PROJECT_IDS = {
 }
 
 /**
- * fetch the lexicon repo data. The repo is accepted only if its manifest has a project whose identifier
+ * repo name endings to try for each lexicon resource id, in order. The repo is `<languageId>_<ending>`.
+ * @type {object}
+ */
+const LEXICON_REPO_IDS = {
+  ugl: ['ugl'],
+  uhl: ['uhal', 'uhl'],
+}
+
+/**
+ * get the latest release of a repo from the DCS API. Drafts and prereleases are not included.
+ * @param {string} server - DCS server URL
+ * @param {string} owner
+ * @param {string} repo - repo name, e.g. 'en_uhal'
+ * @param {object} httpConfig
+ * @return {Promise<{tag_name: string, published_at: string}|null>} null if the repo doesn't exist, has no
+ *   release (404), has releases turned off (403) or can't be read
+ */
+async function getLatestRelease(server, owner, repo, httpConfig) {
+  try {
+    const release = await get({
+      url: `${server}/api/v1/repos/${owner}/${repo}/releases/latest`,
+      config: {
+        ...httpConfig,
+        server,
+        skipNetworkCheck: true,
+      },
+      noCache: true,
+    })
+    return release?.tag_name ? release : null
+  } catch (e) {
+    console.warn(`getLatestRelease - no release found for ${owner}/${repo}: `, e?.message)
+    return null
+  }
+}
+
+/**
+ * fetch the lexicon repo data. For Hebrew the repo `<languageId>_uhal` is tried first, then `<languageId>_uhl`
+ *   (see LEXICON_REPO_IDS). A repo is accepted only if its manifest has a project whose identifier
  *   is accepted for the lexicon (ugl for Greek, uhl or uhal for Hebrew, see LEXICON_PROJECT_IDS) and whose
- *   format is one of LEXICON_FORMATS ('json' or 'application/json'). The returned resourceId is always ugl or uhl.
+ *   format is one of LEXICON_FORMATS ('json' or 'application/json'). Only the latest release of a repo is used:
+ *   a repo with no release is skipped.
+ *   In the returned config, ref is the tag of that release and releasedAt is its publish date.
+ *   In the returned config, resourceId is always ugl or uhl, since it is matched with the lexicon id of strongs
+ *   numbers. repoResourceId is the ending of the repo name (ugl, uhal or uhl): use it to get the repo name.
  * @param {string} languageId
  * @param {object} httpConfig
  * @param {string} server
  * @param {string} owner
- * @param {string} ref - branch or tag
  * @param {boolean} isNT
- * @return {Promise<{owner, server, resourceId: (string), httpConfig: {cache: {maxAge: number}, timeout: number}, lexiconPath: *, languageId}|null>}
+ * @return {Promise<{owner, server, resourceId: (string), repoResourceId: (string), httpConfig: {cache: {maxAge: number}, timeout: number}, lexiconPath: *, ref: string, releasedAt: string, languageId}|null>}
  */
 export async function getLexiconData(
   languageId,
   httpConfig,
   server,
   owner,
-  ref,
   isNT) {
   const config_ = {
     server,
@@ -137,46 +175,54 @@ export async function getLexiconData(
   }
   const origLangId = isNT ? 'el-x-koine' : 'hbo'
   const resourceId = core.getLexiconResourceID(isNT)
-  let results
+  const projectIds = LEXICON_PROJECT_IDS[resourceId]
 
-  try {
-    results = await core.getResourceManifest({
-      username: owner,
-      languageId,
-      resourceId: resourceId,
-      config: config_,
-      fullResponse: true,
-      ref,
-    })
-  } catch (e) {
-    console.warn(`getLexiconData failed ${languageId}_${resourceId}: `, e)
-  }
+  for (const repoResourceId of LEXICON_REPO_IDS[resourceId]) {
+    // eslint-disable-next-line no-await-in-loop
+    const release = await getLatestRelease(server, owner, `${languageId}_${repoResourceId}`, httpConfig)
 
-  if (results?.manifest) {
-    const projectIds = LEXICON_PROJECT_IDS[resourceId]
+    if (!release) {
+      continue
+    }
+
+    const ref = release.tag_name
+    let results
+
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      results = await core.getResourceManifest({
+        username: owner,
+        languageId,
+        resourceId: repoResourceId,
+        config: config_,
+        fullResponse: true,
+        ref,
+      })
+    } catch (e) {
+      console.warn(`getLexiconData failed ${languageId}_${repoResourceId}: `, e)
+    }
+
     const lexicon = results?.manifest?.projects?.find(item => (
       projectIds.includes(item.identifier) && LEXICON_FORMATS.includes(item.format?.toLowerCase())
     ))
+    let lexiconPath = lexicon?.path
 
-    if (lexicon) {
-      let lexiconPath = lexicon?.path
+    if (lexiconPath) {
+      if (lexiconPath.substr(0, 2) === './') {
+        lexiconPath = lexiconPath.substr(2)
+      }
 
-      if (lexiconPath) {
-        if (lexiconPath.substr(0, 2) === './') {
-          lexiconPath = lexiconPath.substr(2)
-        }
-
-        const lexConfig = {
-          httpConfig: HTTP_CONFIG,
-          server,
-          owner,
-          languageId,
-          resourceId,
-          lexiconPath,
-          ref,
-          origLangId,
-        }
-        return lexConfig
+      return {
+        httpConfig: HTTP_CONFIG,
+        server,
+        owner,
+        languageId,
+        resourceId,
+        repoResourceId,
+        lexiconPath,
+        ref,
+        releasedAt: release.published_at,
+        origLangId,
       }
     }
   }
@@ -186,7 +232,7 @@ export async function getLexiconData(
 
 /**
  * save the glosses extracted from a lexicon in IndexedDB (gloss-store)
- * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_repoResourceId/ref`
  * @param {object} data - glosses keyed by lexicon entry id
  * @return {Promise<void>}
  */
@@ -196,7 +242,7 @@ export async function saveToGlossesStore(glossesCachePath, data) {
 
 /**
  * get the glosses extracted from a lexicon from IndexedDB (gloss-store)
- * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_repoResourceId/ref`
  * @return {Promise<object|null>} glosses keyed by lexicon entry id, or null if none are stored
  */
 export async function fetchFromGlossesStore(glossesCachePath) {
@@ -205,41 +251,68 @@ export async function fetchFromGlossesStore(glossesCachePath) {
 }
 
 /**
- * key in gloss-store of the repo `updated_at` of the lexicon zip that the stored glosses came from
- * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * key in gloss-store of the publish date of the lexicon release that the stored zip and glosses came from
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_repoResourceId/ref`
  * @return {string}
  */
-function getLexiconUpdatedAtKey(glossesCachePath) {
-  return `${glossesCachePath}|updated_at`
+function getLexiconReleasedAtKey(glossesCachePath) {
+  return `${glossesCachePath}|released_at`
 }
 
 /**
- * get the repo `updated_at` (from the DCS API) of the lexicon zip that is stored, saved by saveLexiconUpdatedAt()
- * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
- * @return {Promise<string|null>} null if not saved (e.g. the zip was stored before this was added)
+ * get the publish date of the lexicon release whose zip is stored, saved by saveLexiconReleasedAt()
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_repoResourceId/ref`
+ * @return {Promise<string|null>} null if not saved
  */
-export async function fetchLexiconUpdatedAt(glossesCachePath) {
-  return GlossesStore.getItem(getLexiconUpdatedAtKey(glossesCachePath))
+export async function fetchLexiconReleasedAt(glossesCachePath) {
+  return GlossesStore.getItem(getLexiconReleasedAtKey(glossesCachePath))
 }
 
 /**
- * save the repo `updated_at` (from the DCS API) of the lexicon zip that was just stored
- * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
- * @param {string} updatedAt - repo `updated_at`, e.g. '2026-11-25T21:50:37Z'
+ * save the publish date of the lexicon release whose zip was just stored
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_repoResourceId/ref`
+ * @param {string} releasedAt - release `published_at`, e.g. '2026-12-28T19:36:48Z'
  * @return {Promise<void>}
  */
-export async function saveLexiconUpdatedAt(glossesCachePath, updatedAt) {
-  await GlossesStore.setItem(getLexiconUpdatedAtKey(glossesCachePath), updatedAt)
+export async function saveLexiconReleasedAt(glossesCachePath, releasedAt) {
+  await GlossesStore.setItem(getLexiconReleasedAtKey(glossesCachePath), releasedAt)
 }
 
 /**
- * remove the glosses extracted from a lexicon, and its saved `updated_at`, from IndexedDB (gloss-store)
- * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_resourceId/ref`
+ * remove the zips and glosses stored for other versions of a lexicon repo (older releases, or the master branch
+ *    that was used before releases), so they don't fill up IndexedDB
+ * @param {object} lexConfig - config of the current lexicon, from getLexiconData()
+ * @return {Promise<void>}
+ */
+export async function removeOtherLexiconVersions({
+  server, owner, languageId, repoResourceId, ref,
+}) {
+  const repo = `${languageId}_${repoResourceId}`
+  const prefix = `${server}/${owner}/${repo}/`
+  const keys = (await GlossesStore.keys()).filter(key => key.startsWith(prefix))
+  const otherRefs = new Set(keys.map(key => key.slice(prefix.length).split('|')[0]))
+  otherRefs.delete(ref)
+
+  for (const branch of otherRefs) {
+    const otherKeys = keys.filter(key => key.slice(prefix.length).split('|')[0] === branch)
+
+    // eslint-disable-next-line no-await-in-loop
+    await removeRepoZip({
+      server, owner, repo, branch,
+    })
+    // eslint-disable-next-line no-await-in-loop
+    await Promise.all(otherKeys.map(key => GlossesStore.removeItem(key)))
+  }
+}
+
+/**
+ * remove the glosses extracted from a lexicon, and its saved release date, from IndexedDB (gloss-store)
+ * @param {string} glossesCachePath - key of the lexicon, `server/owner/languageId_repoResourceId/ref`
  * @return {Promise<void>}
  */
 export async function removeFromGlossesStore(glossesCachePath) {
   await GlossesStore.removeItem(glossesCachePath)
-  await GlossesStore.removeItem(getLexiconUpdatedAtKey(glossesCachePath))
+  await GlossesStore.removeItem(getLexiconReleasedAtKey(glossesCachePath))
 }
 
 /**

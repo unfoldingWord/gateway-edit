@@ -1,6 +1,6 @@
 {
   "name": "gatewayedit-desktop",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -14,8 +14,7 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "electronite": "39.2.6-graphite",
-    "electron": "39.2.6",
+    "electronite": "44.9.3-graphite",
     "electronite-packager": "17.1.1-graphite",
     "electron-builder": "^24.13.3"
   },
