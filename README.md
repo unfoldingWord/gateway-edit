@@ -103,6 +103,8 @@ yarn test:headless
 - lexicon is cached in indexedDB gloss-store
 
 ## GateWay Edit Electronite App:
+Runs the gatewayEdit website in Electronite instead of a browser. See [scripts/README.md](scripts/README.md) for the available versions, how to build and run them, and how they work.
+
 ### Building:
 - see scripts in package.json
   - example mac build: `yarn run mac:build-gwe-universal-install`

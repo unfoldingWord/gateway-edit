@@ -147,7 +147,7 @@ $INSTALLER_SCRIPT = ""
 if ($arch -eq "x64") {
     $INSTALLER_SCRIPT = "nsis:win-x64"
 } else {
-    $INSTALLER_SCRIPT = "dist:win-arm64"
+    $INSTALLER_SCRIPT = "nsis:win-arm64"
 }
 
 $env:APP_NAME = $APP_NAME
