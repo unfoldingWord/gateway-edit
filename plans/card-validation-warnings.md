@@ -39,7 +39,8 @@
 7. Publish translation-helps-rcl, then single-scripture-rcl, then update both versions here.
 
 ## Phase 2: tell the user about dropped alignments
-8. In `useScriptureAlignmentEdit.tsx`, get the problems before `migrateAlignments()` runs in `handleAlignmentClick()`. If migration drops any, show a message listing the original words whose alignments were removed, so the user can align them again.
+8. In `ScriptureCard.tsx`, when the user picks a verse to align that has alignment problems, list them before the aligner opens, with "Open aligner" and "Cancel" buttons. The message comes first, not after, so the aligner dialog can't cover it and the user can back out before anything is dropped.
+   - Not covered: finishing a verse text edit also drops these alignments.
 
 ## Verification
 - Unit tests: good, wrong, extra, wrong-occurrence, unaligned and verse-span alignments; tN intros, ranges and `-1`; bad tWL links and tags; empty TWLink and Note; bad, missing-article and empty SupportReference; missing and duplicate IDs. Also test that every new key, including those used by single-scripture-rcl, is in `translation.json`, as the existing check specs do.
@@ -48,7 +49,7 @@
 ## Decisions (from your answers)
 - A wrong occurrence total (`1/2` when the word appears once) is a warning, worded separately from "word not in verse".
 - Only the current verse is checked, not the whole book.
-- The user is told when opening the aligner drops mismatched alignments (phase 2).
+- The user is told, before the aligner opens, which mismatched alignments it will drop (phase 2).
 - Also check for an empty TWLink or Note, a bad SupportReference, and missing or duplicate IDs.
 - On tWL cards, each row with a problem has its own warning icon, as well as the one in the icon bar.
 - On tN cards, a strip above the note marks a problem in the note shown; the icon bar triangle covers the whole verse.
