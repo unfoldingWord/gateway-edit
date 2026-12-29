@@ -54,3 +54,5 @@
 - On tN cards, a strip above the note marks a problem in the note shown; the icon bar triangle covers the whole verse.
 - All new UI text is localized, along with the two alignment strings and the shared card's Save, Saved, Minimize and Preview/Markdown.
 - The warning uses the existing `alert` icon, changed to a yellow MUI warning triangle.
+- Words that match the read form (Qere) that UHB v3.0.0 moved to a footnote are still a warning, with their own message. Opening the aligner drops those alignments.
+- Old tN notes whose Quote isn't in the original language (English text or a heading, with Occurrence 0) get one warning, not two.

@@ -55,6 +55,11 @@ describe('getRowProblems for tN', () => {
     expect(tnKeys({ Quote: 'Κυρίου' }, { segments: [] })).toEqual([])
   })
 
+  it('reports an old note with an English quote once', () => {
+    expect(tnKeys({ Quote: 'General Information:', Occurrence: '0' })).toEqual(['check.tn_quote_not_original'])
+    expect(tnKeys({ Quote: 'the servant', Occurrence: '1' })).toEqual(['check.tn_quote_not_original'])
+  })
+
   it('skips rows in older formats', () => {
     expect(getRowProblems({ Chapter: '1', Verse: '1', OccurrenceNote: '' }, { resourceId: 'tn' })).toEqual([])
   })
@@ -72,6 +77,25 @@ describe('getRowProblems for tWL', () => {
     expect(twlKeys({ Tags: '' })).toEqual(['check.tags_expected'])
     expect(twlKeys({ OrigWords: 'Κυρίου' })).toEqual(['check.quote_not_in_verse'])
     expect(twlKeys({ Occurrence: '3', OrigWords: 'δοῦλος' })).toEqual(['check.occurrence_too_high_many'])
+  })
+})
+
+describe('read forms (Qere) in footnotes', () => {
+  const footnote = content => ({ tag: 'f', type: 'footnote', content })
+  const verse = (label) => verseObjectsToSegments([
+    ...toVerse('וּלְנָעֳמִי מידע'), footnote(`+ \\ft ${label} \\+w מוֹדַע|lemma="יָדַע" strong="H4129"\\+w*`), ...toVerse('לְאִישָׁהּ'),
+  ])
+  const quote = 'וּלְנָעֳמִי מוֹדַע לְאִישָׁהּ'
+
+  it('says when the words match the read form', () => {
+    expect(tnKeys({ Quote: quote }, { segments: verse('Q') })).toEqual(['check.quote_read_form'])
+    expect(tnKeys({ Quote: 'וּלְנָעֳמִי & מוֹדַע' }, { segments: verse('Q') })).toEqual(['check.quote_read_form'])
+    expect(twlKeys({ OrigWords: 'מוֹדַע' }, { segments: verse('Q') })).toEqual(['check.quote_read_form'])
+  })
+
+  it('accepts the written form, and ignores other footnotes', () => {
+    expect(twlKeys({ OrigWords: 'מידע' }, { segments: verse('Q') })).toEqual([])
+    expect(twlKeys({ OrigWords: 'מוֹדַע' }, { segments: verse('Or perhaps') })).toEqual(['check.quote_not_in_verse'])
   })
 })
 
@@ -140,7 +164,7 @@ describe('localization', () => {
     const keys = [
       'alignment.valid', 'alignment.invalid',
       'card.markdown', 'card.minimize', 'card.preview', 'card.save', 'card.saved',
-      'check.alignment_not_in_verse', 'check.alignment_occurrence_one', 'check.alignment_occurrence_many',
+      'check.alignment_not_in_verse', 'check.alignment_read_form', 'check.alignment_occurrence_one', 'check.alignment_occurrence_many',
       'validation.close', 'validation.problems_one', 'validation.problems_many', 'validation.problems_title',
     ]
     expect(keys.filter(key => !translations[key])).toEqual([])
