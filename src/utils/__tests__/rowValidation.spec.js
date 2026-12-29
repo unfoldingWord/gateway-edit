@@ -1,7 +1,8 @@
 import fs from 'fs'
 import path from 'path'
+import { tsvDataActions } from 'uw-scripture-tsv'
 import {
-  countRowIds, getRowArticle, getRowProblems, parseSupportReference,
+  countRowIds, getReplacementId, getRowArticle, getRowProblems, parseSupportReference,
 } from '../rowValidation'
 import { verseObjectsToSegments } from '../origQuoteHelpers'
 import translations from '../../common/translation.json'
@@ -170,5 +171,71 @@ describe('localization', () => {
       'validation.close', 'validation.problems_one', 'validation.problems_many', 'validation.problems_title',
     ]
     expect(keys.filter(key => !translations[key])).toEqual([])
+  })
+})
+
+describe('getReplacementId', () => {
+  const { updateTsvRow, tsvsObjectToFileString } = tsvDataActions
+  const range = { ...tn, Reference: '1:1-2', ID: 'rang', _referenceRange: 'rang_1:1-2' }
+  const makeTsvs = () => ({
+    1: {
+      1: [range, { ...tn, ID: 'ab23' }],
+      2: [range, { ...tn, Reference: '1:2', ID: 'ab23' }, { ...tn, Reference: '1:2', ID: 'toolong' }],
+    },
+  })
+  const getReplacement = (tsvs, verse, index) =>
+    getReplacementId(tsvs[1][verse][index], countRowIds(tsvs, 1, verse, tsvs[1][verse]))
+  const getId = (...args) => getReplacement(...args)?.id ?? null
+
+  it('gives a duplicate ID a valid ID that no row uses', () => {
+    const newId = getId(makeTsvs(), 1, 1)
+    expect(newId).toMatch(/^[a-z][a-z0-9]{3}$/)
+    expect(['ab23', 'rang']).not.toContain(newId)
+  })
+
+  it('makes a valid ID when the first ID of the book is malformed', () => {
+    const rows = [{ ...tn, ID: 'toolong' }, { ...tn, ID: 'ab23' }, { ...tn, ID: 'ab23' }]
+    expect(getId({ 1: { 1: rows } }, 1, 1)).toMatch(/^[a-z][a-z0-9]{3}$/)
+  })
+
+  it.each([
+    ['ab23', 'edit_row.new_id_duplicate'],
+    ['', 'edit_row.new_id_blank'],
+    ['  ', 'edit_row.new_id_blank'],
+    [undefined, 'edit_row.new_id_blank'],
+    ['toolong', 'edit_row.new_id_invalid'],
+    ['1abc', 'edit_row.new_id_invalid'],
+    ['a-b1', 'edit_row.new_id_invalid'],
+    ['ab1 ', 'edit_row.new_id_invalid'],
+  ])('replaces the ID %p, says why, and the row can then be saved', (ID, key) => {
+    const row = { ...tn, ID }
+    const tsvs = { 1: { 1: [row, { ...tn, ID: 'ab23' }] } }
+    const { id, message } = getReplacement(tsvs, 1, 0)
+    expect(id).toMatch(/^[a-z][a-z0-9]{3}$/)
+    expect(message.key).toBe(key)
+    const placeholders = [...translations[key].matchAll(/{{(\w+)}}/g)].map(match => match[1])
+    expect(placeholders).toContain('newId')
+    placeholders.forEach(name => expect(message.params[name]).toBeTruthy())
+    if (key !== 'edit_row.new_id_duplicate') { // the reason these rows need a new ID
+      expect(() => updateTsvRow(tsvs, row, 1, 1, 0)).toThrow()
+    }
+    expect(updateTsvRow(tsvs, { ...row, ID: id }, 1, 1, 0)[1][1].map(({ ID }) => ID)).toEqual([id, 'ab23'])
+  })
+
+  it('keeps unique and verse-range IDs, and rows without an ID column', () => {
+    expect(getId({ 1: { 1: [tn] } }, 1, 0)).toBeNull()
+    expect(getId(makeTsvs(), 1, 0)).toBeNull()
+    expect(getReplacementId({ Chapter: '1', Verse: '1' }, new Map())).toBeNull()
+    expect(getReplacementId(undefined, new Map())).toBeNull()
+  })
+
+  it('changes only the edited row in the saved file, and then neither row is a duplicate', () => {
+    const tsvs = makeTsvs()
+    const newId = getId(tsvs, 1, 1)
+    const saved = updateTsvRow(tsvs, { ...tsvs[1][1][1], ID: newId }, 1, 1, 1)
+    expect(getId(saved, 1, 1)).toBeNull()
+    expect(getId(saved, 2, 1)).toBeNull()
+    const ids = tsvsObjectToFileString(saved).split('\n').slice(1).map(line => line.split('\t')[1])
+    expect(ids).toEqual(['rang', newId, 'ab23', 'toolong'])
   })
 })

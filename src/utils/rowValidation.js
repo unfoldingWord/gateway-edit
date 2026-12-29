@@ -2,6 +2,7 @@
  * Validation of the translationNotes (tN) and translationWords List (tWL) rows shown on a card. These
  * are warnings only. Problems are { key, params } for translate() (see CheckMessage in twLinkHelpers).
  */
+import { tsvRowUtils } from 'uw-scripture-tsv'
 import { checkOrigQuote, checkTnQuote } from './origQuoteHelpers'
 import { checkTags, parseTwLink } from './twLinkHelpers'
 
@@ -71,6 +72,43 @@ export function countRowIds(tsvs, chapter, verse, rows) {
   const counts = new Map()
   ids.forEach(id => counts.set(id, (counts.get(id) || 0) + 1))
   return counts
+}
+
+// the only IDs that uw-scripture-tsv accepts when a row is saved
+const VALID_ID_PATTERN = /^[A-Za-z][A-Za-z0-9]{3}$/
+
+/**
+ * Get a new ID for a row that needs one: its ID is blank, isn't one that uw-scripture-tsv accepts (so the
+ * row couldn't be saved), or is also used by another row of the book
+ * @param {object} row
+ * @param {Map<string, number>} idCounts - from countRowIds
+ * @return {{ id: string, message: object }|null} an ID that no row uses, and { key, params } for translate()
+ *   to tell the user why; null if the row's ID is fine
+ */
+export function getReplacementId(row, idCounts) {
+  if (!row || !('ID' in row)) { // older TSV formats may not have IDs
+    return null
+  }
+
+  const id = (row.ID || '').trim()
+  let key = null
+
+  if (!id) {
+    key = 'edit_row.new_id_blank'
+  } else if (!VALID_ID_PATTERN.test(row.ID)) {
+    key = 'edit_row.new_id_invalid'
+  } else if (idCounts?.get(row.ID) > 1) {
+    key = 'edit_row.new_id_duplicate'
+  }
+
+  if (!key) {
+    return null
+  }
+
+  // TRICKY - generateRandomUID makes the new ID as long as the first one, so leave out malformed IDs
+  const usedIds = [...(idCounts?.keys() || [])].filter(usedId => VALID_ID_PATTERN.test(usedId))
+  const newId = tsvRowUtils.generateRandomUID(usedIds)
+  return { id: newId, message: { key, params: { id, newId } } }
 }
 
 /**

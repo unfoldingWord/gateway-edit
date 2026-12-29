@@ -7,6 +7,7 @@ import {
   quoteToSelection,
   selectionToQuote,
   verseObjectsToSegments,
+  getOrigFontSize,
 } from '@utils/origQuoteHelpers'
 import { translate } from '@utils/lexiconHelpers'
 import QuoteSelectionArea from './QuoteSelectionArea'
@@ -146,7 +147,7 @@ export default function QuoteSelectionDialog({
         onSelectionChange={onSelectionChange}
         isRtl={originalLanguageId === 'hbo'}
         matched={matched}
-        fontSize={originalLanguageId === 'hbo' ? '1.6rem' : '1.25rem'}
+        fontSize={getOrigFontSize(originalLanguageId)}
         getLexiconData={getLexiconData}
         quoteColumn={quoteColumn}
         previewSelection={previewSelection}

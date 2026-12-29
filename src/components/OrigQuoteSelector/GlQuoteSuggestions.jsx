@@ -3,6 +3,7 @@ import PropTypes from 'prop-types'
 import {
   Box, Button, LinearProgress, TextField, Tooltip, Typography,
 } from '@mui/material'
+import { ORIG_FONT_FAMILY } from '@utils/origQuoteHelpers'
 import { translate } from '@utils/lexiconHelpers'
 
 /**
@@ -119,10 +120,15 @@ export default function GlQuoteSuggestions({
                     </Box>
                   </Tooltip>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography component="span" dir={isRtl ? 'rtl' : 'ltr'} sx={{ fontSize: '1.05rem' }}>
+                    {/* TRICKY - MUI v4 has the same MuiTypography classes, with their own font and margin; && overrides them */}
+                    <Typography
+                      component="span"
+                      dir={isRtl ? 'rtl' : 'ltr'}
+                      sx={{ '&&': { fontFamily: ORIG_FONT_FAMILY, fontSize: '1.05rem' } }}
+                    >
                       {suggestion.quote.OrigWords}
                     </Typography>
-                    <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                    <Typography component="span" variant="caption" color="text.secondary" sx={{ '&&': { ml: 3 } }}>
                       {suggestion.quote.Occurrence !== '1'
                         ? `${translate('quote_select.occurrence', { occurrence: suggestion.quote.Occurrence })} · `
                         : ''}

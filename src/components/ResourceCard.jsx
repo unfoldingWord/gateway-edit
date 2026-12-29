@@ -33,7 +33,6 @@ import {
   useAddTsv,
   AddRowButton,
   AddRowDialogModeless,
-  AddRowForm,
   DeleteRowButton,
   DeleteRowDialog
 } from 'uw-scripture-tsv'
@@ -53,11 +52,13 @@ import getSha from '@utils/getSha'
 import { StoreContext } from '@context/StoreContext'
 import { GlQuoteLine, QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
 import EditTsvRowDialog from '@components/EditTsvRowDialog'
+import RowForm from '@components/RowForm'
 import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts, translateCheckMessages } from '@components/FieldCheckText'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
 import useRowValidation from '@hooks/useRowValidation'
 import useInitialGlQuote from '@hooks/useInitialGlQuote'
 import usePrefillGlQuote from '@hooks/usePrefillGlQuote'
+import { countRowIds, getReplacementId } from '@utils/rowValidation'
 import { checkTags } from '@utils/twLinkHelpers'
 import { verseObjectsToSegments } from '@utils/origQuoteHelpers'
 import { translate } from '@utils/lexiconHelpers'
@@ -749,7 +750,8 @@ export default function ResourceCard({
   // row of the list; tN: in the title bar, for the note shown). Not tied to markdownView:
   // the tWL list hides that toggle, like the Add and Delete buttons do.
   const canEditRows = isResourceTsv && (cardResourceId === 'twl' || cardResourceId === 'tn') && editable
-  // rows changed by the edit dialog: the list shows their new values until the reload after saving
+  // rows changed by the edit dialog: the list shows their new values until the reload after saving.
+  // { index, itemId, rowId }: saving can replace a bad ID, so the ID in the list and the saved one
   const [editedRows, setEditedRows] = useState([])
   const [editRowIndex, setEditRowIndex] = useState(null)
   const editRow = (editRowIndex !== null) ? getTsvRow?.(editRowIndex) : null
@@ -765,19 +767,21 @@ export default function ResourceCard({
   )
   const editRowSegments = useMemo(() => verseObjectsToSegments(editRowVerseObjects), [editRowVerseObjects])
   // tN: the note shown is `item`, from the last load, so show the saved edits until the reload
-  const [tnSavedRow, setTnSavedRow] = useState(null)
+  // { itemId, row }: itemId is the note's ID in `item`, as saving can replace a bad ID
+  const [tnSaved, setTnSaved] = useState(null)
   const shownItem = useMemo(() => {
-    if (!tnSavedRow || !item || tnSavedRow.ID !== item.ID) {
+    if (!tnSaved || !item || tnSaved.itemId !== item.ID) {
       return item
     }
+    const tnSavedRow = tnSaved.row
     const changedValues = Object.fromEntries(Object.keys(item)
       .filter(column => column in tnSavedRow)
       .map(column => [column, tnSavedRow[column]]))
     return { ...item, ...changedValues }
-  }, [item, tnSavedRow])
+  }, [item, tnSaved])
 
   useEffect(() => {
-    setTnSavedRow(null)
+    setTnSaved(null)
   }, [item])
 
   useEffect(() => {
@@ -861,7 +865,7 @@ export default function ResourceCard({
     lastTsvContentRef.current = null
     onTsvEdit(newRow, rowIndex)
     if (isTn) {
-      setTnSavedRow(newRow)
+      setTnSaved({ itemId: item?.ID, row: newRow })
       updateTaDetails?.(newRow.SupportReference)
       setCurrentCheck?.({
         quote: newRow.Quote,
@@ -870,7 +874,10 @@ export default function ResourceCard({
         reference: newRow.Reference,
       })
     } else {
-      setEditedRows(rows => rows.includes(rowIndex) ? rows : [...rows, rowIndex])
+      setEditedRows(rows => [
+        ...rows.filter(({ index }) => index !== rowIndex),
+        { index: rowIndex, itemId: items?.[rowIndex]?.ID, rowId: newRow.ID },
+      ])
       setCurrentCheck?.(getTwlCheck(newRow))
     }
     setEditRowIndex(null)
@@ -882,8 +889,10 @@ export default function ResourceCard({
   // items come from the last load, so show rows changed by the edit dialog from the TSV data
   const listItems = (editedRows.length && items)
     ? items.map((listItem, index) => {
-      const tsvRow = editedRows.includes(index) ? getTsvRow(index) : null
-      if (!tsvRow || (listItem?.ID && tsvRow.ID !== listItem.ID)) {
+      const editedRow = editedRows.find(edited => edited.index === index)
+      const tsvRow = editedRow ? getTsvRow(index) : null
+      const isIdReplaced = editedRow?.itemId === listItem?.ID && editedRow?.rowId === tsvRow?.ID
+      if (!tsvRow || (listItem?.ID && tsvRow.ID !== listItem.ID && !isIdReplaced)) {
         return listItem
       }
       const changedValues = Object.fromEntries(Object.keys(listItem)
@@ -970,7 +979,8 @@ export default function ResourceCard({
   const TsvForm = isResourceTsv
     ? (
         <>
-          <AddRowForm
+          <RowForm
+            originalLanguageId={originalLanguageId}
             newRow={newRow}
             changeRowValue={changeRowValue}
             columnsFilterOptions={columnsFilterOptions}
@@ -999,7 +1009,7 @@ export default function ResourceCard({
 
   const editRowInitialGlQuote = useInitialGlQuote({
     open: !!editRow && !!glQuoteHistory && !!quoteColumn && quoteColumn in editRow,
-    resetKey: editRow?.ID,
+    resetKey: `${editRowIndex}|${editRow?.ID}`, // two rows of the verse can have the same ID
     itemGlQuote: (isTwl && editRowIndex !== null && listItems?.[editRowIndex]?.ID === editRow?.ID)
       ? listItems[editRowIndex]?.glQuote
       : '',
@@ -1026,6 +1036,8 @@ export default function ResourceCard({
     getOrigVerseObjectsForRef,
     articleConfig: twArticleConfig,
   })
+  // a row with a blank, invalid or duplicate ID gets a new one when it is edited
+  const getNewRowId = row => getReplacementId(row, countRowIds(tsvs, chapter, verse, validatedRows || []))
   const [isProblemsPopupOpen, setIsProblemsPopupOpen] = useState(false)
   const shownNoteProblems = (isTn && rowProblems[itemIndex]) || []
 
@@ -1194,6 +1206,8 @@ export default function ResourceCard({
           <EditTsvRowDialog
             open={!!editRow}
             row={editRow}
+            rowIndex={editRowIndex ?? undefined}
+            getNewId={getNewRowId}
             title={`${translate('edit_row.title')} - ${bookId?.toUpperCase()} ${editRow?.Reference || `${chapter}:${verse}`}${editRow?.ID ? ` (${editRow.ID})` : ''}`}
             onClose={() => setEditRowIndex(null)}
             onSave={saveEditedRow}

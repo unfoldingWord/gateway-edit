@@ -468,3 +468,15 @@ export function checkTnQuote(quote, occurrence, segments = [], reference = '') {
     occurrence: isBadNumber ? invalid('check.tn_occurrence_number') : occurrenceResult,
   }
 }
+
+/** Font for original-language text. Ezra has only the Hebrew characters (see globals.css), so Greek is shown in Noto Sans */
+export const ORIG_FONT_FAMILY = 'Ezra, "Noto Sans"'
+
+/**
+ * Font size for original-language text; Hebrew needs to be larger for its vowel points and accents
+ * @param {string} originalLanguageId - 'hbo' or 'el-x-koine'
+ * @return {string}
+ */
+export function getOrigFontSize(originalLanguageId) {
+  return originalLanguageId === 'hbo' ? '1.6rem' : '1.25rem'
+}
