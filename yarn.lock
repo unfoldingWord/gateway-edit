@@ -12152,10 +12152,10 @@ simple-swizzle@^0.2.2:
   dependencies:
     is-arrayish "^0.3.1"
 
-single-scripture-rcl@3.5.8:
-  version "3.5.8"
-  resolved "https://registry.yarnpkg.com/single-scripture-rcl/-/single-scripture-rcl-3.5.8.tgz#55f8d5dd49e191d0a19e491a5f5f2de5ffaa91f4"
-  integrity sha512-QuevlCscCeH7i+8SpyssoNuwVF8oVVsYGqrAUn/bsntgoTpFrAlqLuV0puRzCQC9/5OOTnx8cQVEKlsGz/vAHw==
+single-scripture-rcl@3.5.10:
+  version "3.5.10"
+  resolved "https://registry.yarnpkg.com/single-scripture-rcl/-/single-scripture-rcl-3.5.10.tgz#be1d6b4d72afc7769a1cdb1d36c0d898f64f8099"
+  integrity sha512-l3R0/of14XBZlAKTUUoehmlKBmJV1tkK7OCSfgzQF9zvN1ZIYx6jcxTRM6Ve6+5nt/sXS++CN17JfixN2dO0Ow==
   dependencies:
     "@react-hookz/deep-equal" "^1.0.4"
     "@types/react" "^17.0.0"
@@ -13119,10 +13119,10 @@ transform-runtime@0.0.0:
   resolved "https://registry.yarnpkg.com/transform-runtime/-/transform-runtime-0.0.0.tgz#e714d9b69211dd9537939d50e3aa5788c442b85c"
   integrity sha512-PX3vXzO8lucrVm82vZb7BABBLHyMDPGzn9zElHr+DnvtS3JPXtqwB1iTRe+D6iFXYmjtAF3zH7O0Xc5XpLpMEg==
 
-translation-helps-rcl@3.6.11:
-  version "3.6.11"
-  resolved "https://registry.yarnpkg.com/translation-helps-rcl/-/translation-helps-rcl-3.6.11.tgz#3cee8b53e108ad02af32c0033f7dae9927710298"
-  integrity sha512-tHKtoGRk4MrLlKfnF0LN66m2eot9DosD+Tzkt6diddqW2ZLPx29KKM71e6sUyeDb3Wh0HIBhoCzALX1EBdK7hw==
+translation-helps-rcl@3.6.12:
+  version "3.6.12"
+  resolved "https://registry.yarnpkg.com/translation-helps-rcl/-/translation-helps-rcl-3.6.12.tgz#dc1a9aa7b17cc895aa975e4452c9c9100f20b24d"
+  integrity sha512-gh1H4JaK98IfBuEYEllQMDjeSN5SLThbDRsJ7Znm98Z5mtfX2OvhlVdsbx2jKwuQG0ZE8xxU4IEBXRFaziqHAw==
   dependencies:
     "@gwdevs/extensible-rcl" "^1.0.1"
     "@mui/styled-engine" "npm:@mui/styled-engine-sc@latest"

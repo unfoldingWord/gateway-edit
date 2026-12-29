@@ -6,7 +6,9 @@ import React, {
   useState,
 } from 'react'
 import PropTypes from 'prop-types'
-import { IconButton, Tooltip } from '@mui/material'
+import {
+  Box, Button, IconButton, Tooltip,
+} from '@mui/material'
 import { EditOutlined as EditIcon } from '@mui/icons-material'
 import {
   Card,
@@ -15,6 +17,8 @@ import {
   ERROR_STATE,
   MANIFEST_NOT_LOADED_ERROR,
   UpdateBranchButton,
+  ValidationProblemsPopup,
+  ValidationWarningButton,
   useBranchMerger,
   useCardState,
   useContent,
@@ -49,8 +53,9 @@ import getSha from '@utils/getSha'
 import { StoreContext } from '@context/StoreContext'
 import { GlQuoteLine, QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
 import EditTsvRowDialog from '@components/EditTsvRowDialog'
-import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts } from '@components/FieldCheckText'
+import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts, translateCheckMessages } from '@components/FieldCheckText'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
+import useRowValidation from '@hooks/useRowValidation'
 import useInitialGlQuote from '@hooks/useInitialGlQuote'
 import usePrefillGlQuote from '@hooks/usePrefillGlQuote'
 import { checkTags } from '@utils/twLinkHelpers'
@@ -797,18 +802,23 @@ export default function ResourceCard({
     }
   }
 
+  // same as clicking the row: don't lose unsaved tW edits when the selection changes
+  const selectTwlRow = (rowIndex) => {
+    const prompt = showSaveChangesPrompt ? showSaveChangesPrompt('tw', setContent) : Promise.resolve()
+    return prompt.then(() => {
+      setItemIndexPure(rowIndex)
+      const row = getTsvRow(rowIndex)
+      row && setCurrentCheck?.(getTwlCheck(row))
+    })
+  }
+
   const openEditRowDialog = (rowIndex) => {
     if (isTn) { // the note shown: nothing else to select
       isAddRowDialogOpen && closeAddRowDialog()
       setEditRowIndex(rowIndex)
       return
     }
-    // same as clicking the row: don't lose unsaved tW edits when the selection changes
-    const prompt = showSaveChangesPrompt ? showSaveChangesPrompt('tw', setContent) : Promise.resolve()
-    prompt.then(() => {
-      setItemIndexPure(rowIndex)
-      const row = getTsvRow(rowIndex)
-      row && setCurrentCheck?.(getTwlCheck(row))
+    selectTwlRow(rowIndex).then(() => {
       isAddRowDialogOpen && closeAddRowDialog()
       setEditRowIndex(rowIndex)
     })
@@ -996,6 +1006,128 @@ export default function ResourceCard({
     getAlignedGlQuote: () => getCurrentGlQuote(),
   })
 
+  // warnings for problems in the rows of the current verse (tWL and tN), including unsaved edits. While
+  // another verse is loading the rows are still those of the last one, so they aren't checked.
+  const canValidateRows = (isTwl || isTn) && !message && !errorMessage && !isEditing
+  const validatedRows = canValidateRows
+    ? items?.map((listItem, index) => {
+      const tsvRow = getTsvRow(index)
+      const isSameRow = tsvRow && (tsvRow.ID === listItem.ID || tsvRow.Reference === listItem.Reference)
+      return isSameRow ? tsvRow : listItem
+    })
+    : null
+  const rowProblems = useRowValidation({
+    rows: validatedRows,
+    resourceId: cardResourceId,
+    tsvs,
+    chapter,
+    verse,
+    origVerseObjects,
+    getOrigVerseObjectsForRef,
+    articleConfig: twArticleConfig,
+  })
+  const [isProblemsPopupOpen, setIsProblemsPopupOpen] = useState(false)
+  const shownNoteProblems = (isTn && rowProblems[itemIndex]) || []
+
+  useEffect(() => {
+    setIsProblemsPopupOpen(false)
+  }, [bookId, chapter, verse])
+
+  // every problem in the verse, for the popup
+  const problemsList = rowProblems.flatMap((problems, rowIndex) => {
+    const number = rowIndex + 1
+    const quote = validatedRows?.[rowIndex]?.OrigWords
+    const current = isTn && rowIndex === itemIndex
+    let reference
+
+    if (isTn) {
+      reference = translate(current ? 'validation.note_current' : 'validation.note', { number })
+    } else {
+      reference = translate(quote ? 'validation.row_quote' : 'validation.row', { number, quote })
+    }
+    return problems.map(problem => ({
+      rowIndex, current, reference, message: translateCheckMessages([problem]),
+    }))
+  })
+
+  // tooltip of the warning in the card's icon bar: for tN, which notes have problems
+  const getProblemsTitle = () => {
+    if (!isTn) {
+      return translate(`validation.problems_${problemsList.length === 1 ? 'one' : 'many'}`, { count: problemsList.length })
+    }
+    const total = rowProblems.length
+
+    if (total === 1) {
+      return translate('validation.notes_only')
+    }
+    const noteIndexes = rowProblems.map((_, index) => index).filter(index => rowProblems[index].length)
+    const notes = noteIndexes
+      .map(index => index === itemIndex ? translate('validation.notes_current', { number: index + 1 }) : index + 1)
+      .join(', ')
+    return translate(`validation.notes_${noteIndexes.length === 1 ? 'one' : 'many'}`, {
+      count: noteIndexes.length, total, notes,
+    })
+  }
+
+  const goToProblem = ({ rowIndex }) => {
+    setIsProblemsPopupOpen(false)
+
+    if (isTwl) {
+      selectTwlRow(rowIndex).catch(() => {}) // the user stayed to save changes
+    } else if (rowIndex !== itemIndex) { // same as the card's arrows
+      const sameSupportReference = items?.[itemIndex]?.SupportReference === items?.[rowIndex]?.SupportReference
+      const prompt = showSaveChangesPrompt
+        ? showSaveChangesPrompt(cardResourceId, setContent, { sameSupportReference })
+        : Promise.resolve()
+      prompt.then(() => setItemIndex(rowIndex)).catch(() => {})
+    }
+  }
+
+  // tWL: warning on a row of the list
+  const getRowWarningButton = (rowIndex) => !!rowProblems[rowIndex]?.length && (
+    <ValidationWarningButton
+      title={rowProblems[rowIndex].map(problem => translateCheckMessages([problem])).join('\n')}
+      onClick={(event) => {
+        event.stopPropagation() // the row's own click handler would toggle its selection
+        canEditRows ? openEditRowDialog(rowIndex) : setIsProblemsPopupOpen(true)
+      }}
+    />
+  )
+
+  // tN: only one note is shown at a time, so say when it is the one with the problem
+  const shownNoteWarning = !!shownNoteProblems.length && (
+    <Box
+      id={`${id}_note_warning`}
+      role='status'
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 1,
+        padding: '4px 8px',
+        marginBottom: '8px',
+        backgroundColor: '#FFF8E1',
+        borderLeft: '4px solid #FBC02D',
+        wordBreak: 'break-word',
+      }}
+    >
+      <span>{translate('validation.this_note', { problems: translateCheckMessages(shownNoteProblems) })}</span>
+      {canEditRows && (
+        <Button size='small' color='inherit' onClick={() => openEditRowDialog(itemIndex)}>
+          {translate('validation.edit')}
+        </Button>
+      )}
+    </Box>
+  )
+
+  const cardLabels = {
+    markdown: translate('card.markdown'),
+    minimize: translate('card.minimize'),
+    preview: translate('card.preview'),
+    save: translate('card.save'),
+    saved: translate('card.saved'),
+  }
+
   // The buttons are rendered in every row of the tWL list, so the dialogs are kept
   // separate and rendered only once (see TsvDialogs below). Otherwise each row
   // would open its own copy of the dialog.
@@ -1119,6 +1251,7 @@ export default function ResourceCard({
   // buttons for each row of the tWL list; with editing on, also a button to edit the row
   const twlRowActionButtons = ({ rowIndex }) => (
     <>
+      {getRowWarningButton(rowIndex)}
       {getRowAddButton(rowIndex)}
       {DeleteTsvButton}
       {canEditRows && (
@@ -1153,9 +1286,47 @@ export default function ResourceCard({
       : (<></>)
     ]
 
+  const cardContent = (
+    <CardContent
+      cardResourceId={cardResourceId}
+      editable={editable && markdownView}
+      errorMessage={
+        isEditing ? 'Saving Resource...' : message || errorMessage
+      }
+      filters={filters}
+      fontSize={fontSize}
+      id={`${id}_content`}
+      item={shownItem}
+      items={listItems}
+      languageId={languageId}
+      markdown={
+        (cardResourceId === 'ta' || cardResourceId === 'tw') &&
+        content.length > 0
+          ? content
+          : markdown
+      } // Adding content value to maintain edit changes even when switching between markdown and html views on tA.
+      markdownView={markdownView}
+      onEdit={updateTempContent}
+      onTsvEdit={onTsvEdit}
+      twlActionButtons={twlRowActionButtons}
+      selectedQuote={selectedQuote}
+      setContent={setContent}
+      setCurrentCheck={setCurrentCheck}
+      setItemIndex={setItemIndexPure}
+      shouldDisableClick={isAddRowDialogOpen || isTsvDeleteDialogOpen}
+      showSaveChangesPrompt={showSaveChangesPrompt}
+      updateTaDetails={updateTaDetails}
+      viewMode={viewMode}
+    />
+  )
+
   return (
     <>
       <Card
+        alert={!!problemsList.length}
+        alertTitle={problemsList.length ? getProblemsTitle() : ''}
+        onAlertClick={() => setIsProblemsPopupOpen(true)}
+        labels={cardLabels}
         cardResourceId={cardResourceId}
         classes={classes}
         disableFilters={disableFilters}
@@ -1181,40 +1352,22 @@ export default function ResourceCard({
         setMarkdownView={setMarkdownView}
         showSaveChangesPrompt={showSaveChangesPrompt}
       >
-        <CardContent
-          cardResourceId={cardResourceId}
-          editable={editable && markdownView}
-          errorMessage={
-            isEditing ? 'Saving Resource...' : message || errorMessage
-          }
-          filters={filters}
-          fontSize={fontSize}
-          id={`${id}_content`}
-          item={shownItem}
-          items={listItems}
-          languageId={languageId}
-          markdown={
-            (cardResourceId === 'ta' || cardResourceId === 'tw') &&
-            content.length > 0
-              ? content
-              : markdown
-          } // Adding content value to maintain edit changes even when switching between markdown and html views on tA.
-          markdownView={markdownView}
-          onEdit={updateTempContent}
-          onTsvEdit={onTsvEdit}
-          twlActionButtons={twlRowActionButtons}
-          selectedQuote={selectedQuote}
-          setContent={setContent}
-          setCurrentCheck={setCurrentCheck}
-          setItemIndex={setItemIndexPure}
-          shouldDisableClick={isAddRowDialogOpen || isTsvDeleteDialogOpen}
-          showSaveChangesPrompt={showSaveChangesPrompt}
-          updateTaDetails={updateTaDetails}
-          viewMode={viewMode}
-        />
+        {/* tN: always in a fragment, so CardContent isn't mounted again when the warning comes and goes */}
+        {isTn ? <>{shownNoteWarning}{cardContent}</> : cardContent}
       </Card>
       {/* rendered once, outside Card, which expects a single child */}
       {TsvDialogs}
+      {!!problemsList.length && (
+        <ValidationProblemsPopup
+          id={`${id}_problems`}
+          open={isProblemsPopupOpen}
+          onClose={() => setIsProblemsPopupOpen(false)}
+          onProblemClick={goToProblem}
+          title={translate('validation.problems_title', { reference: `${bookId?.toUpperCase()} ${chapter}:${verse}` })}
+          closeLabel={translate('validation.close')}
+          problems={problemsList}
+        />
+      )}
     </>
   )
 }
@@ -1256,7 +1409,7 @@ ResourceCard.propTypes = {
   /** tWL: the GL bibles' books for the list's GL Quote column (the Literal Translation card's book); null
    * while loading, undefined to have translation-helps-rcl load them from master */
   glBooks: PropTypes.array,
-  /** tN: returns the original-language verseObjects for a Reference such as 1:3-4 (or null) */
+  /** tWL and tN: returns the original-language verseObjects for a Reference such as 1:3-4 (or null) */
   getOrigVerseObjectsForRef: PropTypes.func,
   owner: PropTypes.string.isRequired,
   projectId: PropTypes.string.isRequired,

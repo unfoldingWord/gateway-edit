@@ -70,28 +70,30 @@ export function clearTwArticleCache() {
 }
 
 /**
- * Check if a tW article exists, using the DCS contents API. Results are cached
+ * Check if a tW or tA article exists, using the DCS contents API. Results are cached
  * (failed requests are not, so they are tried again next time).
  * @param {object} params
  * @param {string} params.server - DCS server URL
- * @param {string} params.owner - owner of the tW repo
- * @param {string} params.languageId - language of the tW repo (`<languageId>_tw`)
+ * @param {string} params.owner - owner of the repo
+ * @param {string} params.languageId - language of the repo (`<languageId>_<resourceId>`)
+ * @param {string} params.resourceId - `tw` or `ta`
  * @param {string} params.path - article file in the repo, e.g. `bible/kt/god.md`
  * @param {string} [params.ref='master'] - branch or tag
  * @param {string} [params.token] - DCS token, for private repos
  * @param {function} [params.fetchFn=fetch]
  * @return {Promise<boolean|null>} true if found, false if not found, null if the check failed
  */
-export function checkTwArticleExists({
+export function checkArticleExists({
   server,
   owner,
   languageId,
+  resourceId,
   path,
   ref = 'master',
   token,
   fetchFn = (...args) => fetch(...args),
 }) {
-  const repo = `${languageId}_tw`
+  const repo = `${languageId}_${resourceId}`
   const url = `${server}/api/v1/repos/${owner}/${repo}/contents/${path}?ref=${encodeURIComponent(ref)}`
 
   if (articleCache.has(url)) {
@@ -110,13 +112,22 @@ export function checkTwArticleExists({
       throw new Error(`HTTP ${response.status}`)
     })
     .catch(error => {
-      console.warn(`checkTwArticleExists(${url}) failed`, error)
+      console.warn(`checkArticleExists(${url}) failed`, error)
       articleCache.delete(url) // try again next time
       return null
     })
 
   articleCache.set(url, result)
   return result
+}
+
+/**
+ * Check if a tW article exists (see checkArticleExists)
+ * @param {object} params
+ * @return {Promise<boolean|null>}
+ */
+export function checkTwArticleExists(params) {
+  return checkArticleExists({ ...params, resourceId: 'tw' })
 }
 
 // tags used in the Tags column of tWL, separated by "; " (e.g. "keyterm; name")

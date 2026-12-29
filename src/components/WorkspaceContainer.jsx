@@ -872,6 +872,7 @@ function WorkspaceContainer() {
       setCurrentCheck: setCurrentCheck,
       selectedQuote: selectedQuote,
       origVerseObjects: twlOrigVerseObjects,
+      getOrigVerseObjectsForRef,
       originalLanguageId: twlOriginalLanguageId,
       getLexiconData,
       glQuoteHistory,

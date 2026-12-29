@@ -25,12 +25,29 @@ export function normalizeString(text) {
 export const MAQAF = '\u05BE'
 export const DEFAULT_OCCURRENCE = '1'
 const GAP_SEPARATOR = ' & '
+const ORIGINAL_LANGUAGE_LETTER = /[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF\uFB1D-\uFB4F]/ // Greek or Hebrew
+
+/**
+ * The Hebrew Bible (UHB) has the written form (Ketiv) of a word in the text, and the form that is read aloud
+ * (Qere) in a footnote after it: `\f + \ft Q \+w <word>|...\+w*\f*`
+ * @param {object} footnote - verseObject
+ * @return {string[]} normalized tokens of the read form, empty if it is another kind of footnote
+ */
+function getReadFormTokens(footnote) {
+  const content = footnote.content || ''
+  if (!/\\ft Q\s/.test(content)) {
+    return []
+  }
+  const words = [...content.matchAll(/\\\+?w ([^|\\]+)/g)].map(match => match[1])
+  return words.flatMap(word => normalizeString(word).split(' ')).filter(Boolean)
+}
 
 /**
  * Turn a verse's verseObjects into display segments. Word segments carry
  * their index in the verse and their normalized tokens; text segments hold the
  * spaces and punctuation between words. Milestones are flattened and
- * footnotes are skipped.
+ * footnotes are skipped, but a word followed by a footnote with its read form
+ * (Qere) has the read form's tokens in readFormTokens.
  * @param {object[]} verseObjects
  * @return {object[]} segments: {type: 'word', text, tokens, wordIndex} | {type: 'text', text}
  */
@@ -72,7 +89,11 @@ export function verseObjectsToSegments(verseObjects) {
           type: 'word', text, tokens: normalized.split(' '), wordIndex: wordIndex++, wordObject: verseObject,
         })
       } else if (verseObject.type === 'footnote') {
-        continue
+        const readFormTokens = getReadFormTokens(verseObject)
+        const writtenWord = getWords(segments).pop()
+        if (readFormTokens.length && writtenWord) {
+          writtenWord.readFormTokens = readFormTokens
+        }
       } else {
         if (verseObject.type === 'text') {
           addText(verseObject.text)
@@ -365,6 +386,13 @@ export function checkOrigQuote(origWords, occurrence, segments = [], column = 'O
 
   const missingPart = parts.find(part => !findTokenMatches(verseTokens, part).length)
   if (missingPart) {
+    const readTokens = getTokens(getWords(segments).map(word => ({ ...word, tokens: word.readFormTokens || word.tokens })))
+    const isInReadText = parts.every(part =>
+      findTokenMatches(verseTokens, part).length || findTokenMatches(readTokens, part).length)
+    if (isInReadText) {
+      result.origWords = invalid('check.quote_read_form')
+      return result
+    }
     result.origWords = invalid(parts.length > 1 ? 'check.quote_part_not_in_verse' : 'check.quote_not_in_verse')
     return result
   }
@@ -390,6 +418,7 @@ export function checkOrigQuote(origWords, occurrence, segments = [], column = 'O
  *   Quote, and their Occurrence is 0
  * - Occurrence -1 means the note is about every occurrence of the Quote in the verse
  * - the Reference can be a range (`1:3-4`), so segments should cover all its verses
+ * - in old notes the Quote is English text or a heading, with Occurrence 0; that is one problem, not two
  * Otherwise it is checked like tWL OrigWords (see checkOrigQuote).
  * @param {string} quote
  * @param {string|number} occurrence
@@ -416,6 +445,10 @@ export function checkTnQuote(quote, occurrence, segments = [], reference = '') {
       quote: ok,
       occurrence: occurrenceText === '0' ? ok : invalid('check.tn_occurrence_without_quote'),
     }
+  }
+
+  if (!ORIGINAL_LANGUAGE_LETTER.test(quoteText)) {
+    return { quote: invalid('check.tn_quote_not_original'), occurrence: ok }
   }
 
   if (occurrenceText === '0') {
