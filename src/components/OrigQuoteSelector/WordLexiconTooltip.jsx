@@ -74,9 +74,19 @@ export default function WordLexiconTooltip({
               borderColor: 'divider',
               boxShadow: 3,
               maxWidth: 420,
+              // the tooltip flips below the word if there is no room above it. At just under half the window, a
+              // long entry always fits on one of the sides, and the rest of it can be scrolled to.
+              boxSizing: 'border-box',
+              maxHeight: 'calc(50vh - 48px)',
+              overflowY: 'auto',
               fontSize: '0.9rem',
               fontWeight: 'normal',
               p: 1.5,
+              // macOS hides scroll bars until the user scrolls; one with its own style is always shown (when the
+              // content overflows). TRICKY - don't set scrollbar-width or scrollbar-color: Chrome then ignores these.
+              '&::-webkit-scrollbar': { width: 10 },
+              '&::-webkit-scrollbar-track': { bgcolor: 'grey.200', borderRadius: '5px' },
+              '&::-webkit-scrollbar-thumb': { bgcolor: 'grey.500', borderRadius: '5px' },
             },
           },
         },
