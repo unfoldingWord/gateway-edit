@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
 import PropTypes from 'prop-types'
-import { Button } from '@mui/material'
-import { AddRowForm, ModelessDialog } from 'uw-scripture-tsv'
+import { Alert, Button } from '@mui/material'
+import { ModelessDialog } from 'uw-scripture-tsv'
 import { GlQuoteLine, QuoteSelectionDialog, SelectWordsButton } from '@components/OrigQuoteSelector'
+import RowForm from '@components/RowForm'
 import FieldCheckText, { getOrigQuoteHelperTexts, getTnQuoteHelperTexts } from '@components/FieldCheckText'
 import { checkTags } from '@utils/twLinkHelpers'
 import useTwLinkCheck from '@hooks/useTwLinkCheck'
@@ -32,11 +33,14 @@ function getEditableValues(row) {
  * dialog until Save, which calls onSave with the changed columns; Cancel
  * throws them away. When the row has a quote column (tWL OrigWords, tN Quote) and the
  * original-language verse is loaded, the quote and Occurrence can also be picked with
- * the quote selector.
+ * the quote selector. A row whose ID is blank, not valid or a duplicate gets a new ID (from
+ * getNewId), which can be saved without any other change.
  */
 export default function EditTsvRowDialog({
   open,
   row,
+  rowIndex,
+  getNewId,
   title,
   onClose,
   onSave,
@@ -63,18 +67,23 @@ export default function EditTsvRowDialog({
   // the row's GL Quote: starts as initialGlQuote and follows the GL Quote in the quote selector; a change
   // enables Save, and it is passed to onSave
   const [glQuote, setGlQuote] = useState('')
+  // replaces the row's ID when saved; null if its ID is fine. { id, message }
+  const [newId, setNewId] = useState(null)
 
   // start from the row's current values each time the dialog opens or another row is edited.
   // TRICKY: this is done while rendering, not in an effect, so the form never renders with the last
   // edit's values: a dropdown field (an MUI Autocomplete, such as TWLink) reports the value it mounts
   // with through onInputChange, which would put the last edit's value back after an effect reset it.
-  const valuesKey = `${!!open}|${row?.ID}`
+  // The index is needed because two rows of the verse can have the same ID.
+  const rowKey = `${rowIndex ?? ''}|${row?.ID}`
+  const valuesKey = `${!!open}|${rowKey}`
   const [loadedValuesKey, setLoadedValuesKey] = useState(null)
   if (valuesKey !== loadedValuesKey) {
     setLoadedValuesKey(valuesKey)
     if (open) {
       setValues(getEditableValues(row))
       setGlQuote('')
+      setNewId(getNewId?.(row) || null)
     } else {
       setIsQuoteSelectorOpen(false)
     }
@@ -84,7 +93,7 @@ export default function EditTsvRowDialog({
   // bible has loaded), but never overwrite what the user typed or cleared in the quote selector
   const changeGlQuote = usePrefillGlQuote({
     open: !!open && !!glQuoteHistory,
-    resetKey: row?.ID,
+    resetKey: rowKey,
     glQuote,
     setGlQuote,
     getCandidate: () => initialGlQuote,
@@ -92,7 +101,7 @@ export default function EditTsvRowDialog({
 
   const openQuoteSelector = () => setIsQuoteSelectorOpen(true)
 
-  const save = () => onSave(values, { glQuote: glQuote.trim() })
+  const save = () => onSave(newId ? { ...values, ID: newId.id } : values, { glQuote: glQuote.trim() })
 
   const changeValue = (column, value) => {
     setValues(prev => (prev[column] === value ? prev : { ...prev, [column]: value }))
@@ -132,7 +141,7 @@ export default function EditTsvRowDialog({
   }
 
   const isGlQuoteChanged = !!glQuoteHistory && glQuote.trim() !== (initialGlQuote || '').trim()
-  const isChanged = isGlQuoteChanged ||
+  const isChanged = !!newId || isGlQuoteChanged ||
     Object.entries(values).some(([column, value]) => (row?.[column] ?? '') !== value)
 
   return (
@@ -152,7 +161,13 @@ export default function EditTsvRowDialog({
           </>
         )}
       >
-        <AddRowForm
+        {!!newId && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            {translate(newId.message.key, newId.message.params)}
+          </Alert>
+        )}
+        <RowForm
+          originalLanguageId={originalLanguageId}
           newRow={values}
           changeRowValue={changeValue}
           columnsFilterOptions={columnsFilterOptions}
@@ -195,10 +210,15 @@ EditTsvRowDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   /** the TSV row being edited */
   row: PropTypes.object,
+  /** the row's index in its verse, to tell rows with the same ID apart */
+  rowIndex: PropTypes.number,
+  /** (row) => { id, message } if the row needs a new ID, or else null (see getReplacementId); called when
+   * the row is opened */
+  getNewId: PropTypes.func,
   title: PropTypes.string,
   onClose: PropTypes.func.isRequired,
-  /** called with (values, { glQuote }): the edited columns (all but Reference and ID), and the row's GL
-   * Quote (with glQuoteHistory; changing it alone also enables Save) */
+  /** called with (values, { glQuote }): the edited columns (all but Reference, and ID only
+   * when it is replaced), and the row's GL Quote (with glQuoteHistory; changing it alone also enables Save) */
   onSave: PropTypes.func.isRequired,
   /** suggestions for columns, as from useAddTsv */
   columnsFilterOptions: PropTypes.object,
