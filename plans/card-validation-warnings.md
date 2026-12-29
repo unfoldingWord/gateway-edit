@@ -40,7 +40,7 @@
 
 ## Phase 2: tell the user about dropped alignments
 8. In `ScriptureCard.tsx`, when the user picks a verse to align that has alignment problems, list them before the aligner opens, with "Open aligner" and "Cancel" buttons. The message comes first, not after, so the aligner dialog can't cover it and the user can back out before anything is dropped.
-   - Not covered: finishing a verse text edit also drops these alignments.
+   - Finishing a verse text edit also drops these alignments, so list the ones removed after the edit.
 
 ## Verification
 - Unit tests: good, wrong, extra, wrong-occurrence, unaligned and verse-span alignments; tN intros, ranges and `-1`; bad tWL links and tags; empty TWLink and Note; bad, missing-article and empty SupportReference; missing and duplicate IDs. Also test that every new key, including those used by single-scripture-rcl, is in `translation.json`, as the existing check specs do.

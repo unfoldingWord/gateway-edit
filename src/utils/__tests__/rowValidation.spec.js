@@ -166,6 +166,7 @@ describe('localization', () => {
       'card.markdown', 'card.minimize', 'card.preview', 'card.save', 'card.saved',
       'check.alignment_not_in_verse', 'check.alignment_read_form', 'check.alignment_occurrence_one', 'check.alignment_occurrence_many',
       'validation.aligner_title', 'validation.aligner_description', 'validation.aligner_open', 'validation.cancel',
+      'validation.removed_title', 'validation.removed_description', 'validation.removed_alignment',
       'validation.close', 'validation.problems_one', 'validation.problems_many', 'validation.problems_title',
     ]
     expect(keys.filter(key => !translations[key])).toEqual([])
