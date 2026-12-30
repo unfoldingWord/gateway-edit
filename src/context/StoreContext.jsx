@@ -146,6 +146,8 @@ export default function StoreContextProvider(props) {
   const [cardsLoadingUpdate, setCardsLoadingUpdate] = useState([])
   const [cardsLoadingMerge, setCardsLoadingMerge] = useState([])
   const [mergeCheck, setMergeCheck] = useState(0)
+  const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false) // true while the cards are shown
+  const [isAddScriptureCardOpen, setIsAddScriptureCardOpen] = useState(false)
   const [authError, setAuthError] = useState(0)
   const transtateRef = useRef(null)
 
@@ -216,6 +218,8 @@ export default function StoreContextProvider(props) {
       enableObsSupport,
       greekRepoUrl,
       hebrewRepoUrl,
+      isAddScriptureCardOpen,
+      isWorkspaceOpen,
       languageId,
       lastError,
       loggedInUser: username,
@@ -247,6 +251,8 @@ export default function StoreContextProvider(props) {
       setCurrentLayout,
       setGreekRepoUrl,
       setHebrewRepoUrl,
+      setIsAddScriptureCardOpen,
+      setIsWorkspaceOpen,
       setMainScreenRef,
       setShowAccountSetup,
       setScriptureOwner,
