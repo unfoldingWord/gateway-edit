@@ -18,7 +18,12 @@ const MIN_HEIGHT = 4
 const CARDS_PER_ROW = 3
 
 // what ScriptureCard saves for each card, by its cardNum
-const CARD_STORAGE_KEYS = ['scripturePaneConfig_', 'scripturePaneTarget_', 'scripturePaneFontSize_']
+const CARD_STORAGE_KEYS = [
+  'scripturePaneConfig_',
+  'scripturePaneTarget_',
+  'scripturePaneFontSize_',
+  'scripturePaneChapterView_',
+]
 
 export const EMPTY_ADDED_CARDS = { cards: [], nextCardNum: FIRST_CARD_NUM }
 
@@ -43,6 +48,9 @@ export function addCard(addedCards, scripture) {
 export function removeCard(addedCards, cardId) {
   return { ...addedCards, cards: addedCards.cards.filter(card => getAddedCardId(card) !== cardId) }
 }
+
+/** cards added before isDefaultBranch was saved are on the default branch if they show master */
+export const isCardOnDefaultBranch = ({ isDefaultBranch, ref }) => isDefaultBranch ?? ref === DEFAULT_REF
 
 const isSameText = (a, b) => (a || '').toLowerCase() === (b || '').toLowerCase()
 

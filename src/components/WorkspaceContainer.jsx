@@ -67,7 +67,7 @@ import useLexicon from '@hooks/useLexicon'
 import useGlQuoteHistory from '@hooks/useGlQuoteHistory'
 import useWindowDimensions from '@hooks/useWindowDimensions'
 import { translate } from '@utils/lexiconHelpers'
-import { getAddedCardId, getDefaultLayoutRows } from '@utils/addedScriptureCards'
+import { getAddedCardId, getDefaultLayoutRows, isCardOnDefaultBranch } from '@utils/addedScriptureCards'
 import { getBuildId } from '@utils/build'
 import { joinVerseObjects } from '@utils/origQuoteHelpers'
 import {getMonitor} from "@utils/monitor";
@@ -949,6 +949,7 @@ function WorkspaceContainer() {
       layoutKey: getAddedCardId(card), // titles might not be unique
       cardNum: card.cardNum,
       readOnly: true,
+      isDefaultBranch: isCardOnDefaultBranch(card),
       resource: {
         owner: card.owner,
         languageId: card.languageId,
