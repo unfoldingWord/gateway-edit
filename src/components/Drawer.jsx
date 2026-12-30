@@ -12,6 +12,7 @@ import DoneAllIcon from '@material-ui/icons/DoneAll';
 import IconButton from '@material-ui/core/IconButton'
 import ListItem from '@material-ui/core/ListItem'
 import List from '@material-ui/core/List'
+import AddIcon from '@material-ui/icons/Add'
 import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined'
 import { MergeBranchButton, MergeDialog, ErrorDialog } from 'translation-helps-rcl'
 import Divider from '@material-ui/core/Divider'
@@ -37,7 +38,10 @@ export default function Drawer({
   showFeedback,
 }) {
   const {
-    state: { mergeStatusForCards, cardsSaving, cardsLoadingMerge },
+    state: {
+      mergeStatusForCards, cardsSaving, cardsLoadingMerge, isWorkspaceOpen, translate,
+    },
+    actions: { setIsAddScriptureCardOpen },
   } = useContext(StoreContext)
 
   const { navigate } = useAppNavigation()
@@ -78,6 +82,11 @@ export default function Drawer({
       logout()
       onClose()
     }
+  }
+
+  function onAddScriptureCard() {
+    onClose()
+    setIsAddScriptureCardOpen(true)
   }
 
   function onResetResourceLayout() {
@@ -123,6 +132,16 @@ export default function Drawer({
           <ListItemText primary={'Account Settings'} />
         </ListItem>
       </List>
+      {isWorkspaceOpen && (
+        <List disablePadding>
+          <ListItem button id='add_scripture_card' onClick={onAddScriptureCard}>
+            <ListItemIcon>
+              <AddIcon />
+            </ListItemIcon>
+            <ListItemText primary={translate('add_scripture.title')} />
+          </ListItem>
+        </List>
+      )}
       <List disablePadding>
         <ListItem button key={'Reset Resource Layout'} onClick={onResetResourceLayout}>
           <ListItemIcon>

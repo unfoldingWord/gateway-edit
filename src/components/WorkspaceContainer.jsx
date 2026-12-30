@@ -32,6 +32,8 @@ import {
   useScripture,
 } from 'single-scripture-rcl'
 import { DraggableCard, useResourceClickListener } from 'translation-helps-rcl'
+import AddScriptureCardDialog from '@components/AddScriptureCardDialog'
+import PromptDialog from '@components/PromptDialog'
 import ResourceCard from '@components/ResourceCard'
 import {
   delay,
@@ -60,10 +62,12 @@ import {
 } from '@common/constants'
 import NetworkErrorPopup from '@components/NetworkErrorPopUp'
 import WordAlignerDialog from '@components/WordAlignerDialog'
+import useAddedScriptureCards from '@hooks/useAddedScriptureCards'
 import useLexicon from '@hooks/useLexicon'
 import useGlQuoteHistory from '@hooks/useGlQuoteHistory'
 import useWindowDimensions from '@hooks/useWindowDimensions'
 import { translate } from '@utils/lexiconHelpers'
+import { getAddedCardId, getDefaultLayoutRows } from '@utils/addedScriptureCards'
 import { getBuildId } from '@utils/build'
 import { joinVerseObjects } from '@utils/origQuoteHelpers'
 import {getMonitor} from "@utils/monitor";
@@ -155,6 +159,7 @@ function WorkspaceContainer() {
       enableObsSupport,
       greekRepoUrl,
       hebrewRepoUrl,
+      isAddScriptureCardOpen,
       languageId,
       loggedInUser,
       mainScreenRef,
@@ -174,9 +179,10 @@ function WorkspaceContainer() {
       setCardsLoadingUpdate,
       setCardsLoadingMerge,
       setCardsSaving,
-      setCurrentLayout,
       setGreekRepoUrl,
       setHebrewRepoUrl,
+      setIsAddScriptureCardOpen,
+      setIsWorkspaceOpen,
       setLastError,
       setObsSupport,
       setQuote: _setQuote,
@@ -190,6 +196,22 @@ function WorkspaceContainer() {
       updateTaDetails,
     },
   } = useContext(StoreContext)
+
+  const {
+    addScriptureCard,
+    cards: addedScriptureCards,
+    findDuplicate,
+    getLayout,
+    onLayoutChange,
+    removeScriptureCard,
+    restoreLayout,
+  } = useAddedScriptureCards()
+  const [cardToRemove, setCardToRemove] = useState(null) // { id, title } of an added card, to confirm
+
+  useEffect(() => {
+    setIsWorkspaceOpen(workspaceReady)
+    return () => setIsWorkspaceOpen(false)
+  }, [workspaceReady])
 
   const [
     {
@@ -919,13 +941,35 @@ function WorkspaceContainer() {
       type: 'resource_card',
       ...commonResourceCardConfigs,
     },
+    // read-only cards added by the user
+    ...addedScriptureCards.map(card => ({
+      title: card.title,
+      type: 'scripture_card',
+      id: getAddedCardId(card),
+      layoutKey: getAddedCardId(card), // titles might not be unique
+      cardNum: card.cardNum,
+      readOnly: true,
+      resource: {
+        owner: card.owner,
+        languageId: card.languageId,
+        resourceId: card.resourceId,
+        originalLanguageOwner: scriptureOwner,
+      },
+      ...commonScriptureCardConfigs,
+      appRef: card.ref,
+      resourceLink: card.resourceLink,
+      server: card.server,
+      onRemoveCard: (id, title) => setCardToRemove({ id, title }),
+    })),
   ]
 
   const {
     visibleCards, minimizedCards, maximizeCard,
   } = useMinimizedCardsState({
-    cards, setCurrentLayout, currentLayout, useUserLocalStorage,
+    cards, setCurrentLayout: restoreLayout, currentLayout, useUserLocalStorage,
   })
+  const visibleAddedCount = visibleCards.filter(({ readOnly }) => readOnly).length
+  const addedCardRows = getDefaultLayoutRows(visibleAddedCount)
 
   const isNewTestament = isNT(bookId)
   const originalLanguageId = isNewTestament ? NT_ORIG_LANG : OT_ORIG_LANG
@@ -1164,18 +1208,19 @@ useEffect(() => {
         }
         <Workspace
           rowHeight={25}
-          layout={currentLayout}
+          layout={getLayout(visibleCards)}
           classes={classes}
           gridMargin={[10, 10]}
           onLayoutChange={(_layout, layouts) => {
-            setCurrentLayout(layouts)
+            onLayoutChange(layouts)
           }}
           layoutWidths={[
             [1, 1, 1],
             [2, 2],
             [1, 1.5, 1.5],
+            ...addedCardRows.widths,
           ]}
-          layoutHeights={[[5], [10, 10], [10, 10]]}
+          layoutHeights={[[5], [10, 10], [10, 10], ...addedCardRows.heights]}
           minW={3}
           minH={4}
           breakpoints={{
@@ -1192,12 +1237,38 @@ useEffect(() => {
           {
             _.map(visibleCards, (cardProps, i) =>
               cardProps.type === 'scripture_card' ?
-                <ScriptureCard key={cardProps.title} {...cardProps} />
+                <ScriptureCard key={cardProps.layoutKey || cardProps.title} {...cardProps} />
                 :
                 <ResourceCard key={cardProps.title} {...cardProps} />,
             )
           }
         </Workspace>
+        <AddScriptureCardDialog
+          open={isAddScriptureCardOpen}
+          onClose={() => setIsAddScriptureCardOpen(false)}
+          onAdd={addScriptureCard}
+          findDuplicate={findDuplicate}
+          isHidden={cardId => minimizedCards.some(({ id }) => id === cardId)}
+          originalLanguageOwner={scriptureOwner}
+          reference={{ bookId, chapter, verse }}
+          translate={translate}
+        />
+        {cardToRemove && (
+          <PromptDialog
+            open
+            title={translate('remove_scripture.title')}
+            content={translate('remove_scripture.confirm', { title: cardToRemove.title })}
+            noText={translate('remove_scripture.cancel')}
+            yesText={translate('remove_scripture.remove')}
+            onClose={() => setCardToRemove(null)}
+            onNo={() => setCardToRemove(null)}
+            onYes={() => {
+              removeScriptureCard(cardToRemove.id)
+              setCardToRemove(null)
+            }}
+            translate={translate}
+          />
+        )}
         <TrainingState.TrainingStateProvider
           translate={translate}
           verbose={true}>
