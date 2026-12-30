@@ -35,6 +35,16 @@ export function getLexiconReferences({ bookId, chapter, verse } = {}) {
 }
 
 /**
+ * splits the Reference of a TSV row
+ * @param {string} reference - such as `3:14`, `3:14-15` or `front:intro`
+ * @return {{chapter: string, verse: string}|{}} empty if it isn't in one chapter, or is a list of verses
+ */
+export function parseRowReference(reference) {
+  const [, chapter, verse] = String(reference || '').match(/^(\w+):(\d+(?:-\d+)?|front|intro)$/) || []
+  return chapter ? { chapter, verse } : {}
+}
+
+/**
  * gets what to show for a word: its details, the sense that the lexicon lists for the verse, and its other senses.
  *
  * Some Strong's numbers cover several words. The others are in `otherEntries`, and if the verse is listed for one of

@@ -11,7 +11,7 @@ import useWindowEvent from '../hooks/useWindowEvent';
 const useStyles = makeStyles(() => ({
   popover: {
     padding: '0.75em',
-    maxWidth: '400px',
+    maxWidth: '460px', // as the lexicon popup on the scripture cards
   }
 }))
 

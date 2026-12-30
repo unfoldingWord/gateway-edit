@@ -35,6 +35,7 @@ export default function QuoteSelectionDialog({
   initialSize,
   onBoundsChange,
   getLexiconData,
+  reference,
   glQuote = '',
   onGlQuoteChange,
   getSuggestions,
@@ -149,6 +150,7 @@ export default function QuoteSelectionDialog({
         matched={matched}
         fontSize={getOrigFontSize(originalLanguageId)}
         getLexiconData={getLexiconData}
+        reference={reference}
         quoteColumn={quoteColumn}
         previewSelection={previewSelection}
       />
@@ -175,6 +177,8 @@ QuoteSelectionDialog.propTypes = {
   onBoundsChange: PropTypes.func,
   /** optional: shows each word's lexicon entry on hover */
   getLexiconData: PropTypes.func,
+  /** the verse shown, such as `3:14` or `3:14-15`, to show the sense that the lexicon lists for it */
+  reference: PropTypes.string,
   /** the row's GL Quote, kept by the add/edit dialog: shown here and changed with onGlQuoteChange */
   glQuote: PropTypes.string,
   /** with getSuggestions: shows the GL Quote field and the suggestions */

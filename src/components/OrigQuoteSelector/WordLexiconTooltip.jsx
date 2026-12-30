@@ -4,7 +4,9 @@ import { Tooltip } from '@mui/material'
 // TRICKY - importing from direct path gets around exported css styles which crash nextjs
 import { lookupStrongsNumbers } from 'tc-ui-toolkit/lib/ScripturePane/helpers/lexiconHelpers'
 import WordLexiconDetails from 'tc-ui-toolkit/lib/WordLexiconDetails/index'
+import { LexiconPopupContent, hasLexiconPopupData } from 'scripture-resources-rcl'
 import { translate } from '@utils/lexiconHelpers'
+import { parseRowReference } from '@utils/lexiconPopup'
 
 const ENTER_DELAY = 500 // ms, so the tooltip doesn't flash while moving across words
 
@@ -13,14 +15,23 @@ const ENTER_DELAY = 500 // ms, so the tooltip doesn't flash while moving across 
  * card's word popup. It is rendered only while the tooltip is open, so the
  * lookup uses the glosses loaded by then.
  */
-function LexiconDetails({ wordObject, getLexiconData }) {
+function LexiconDetails({ wordObject, getLexiconData, reference }) {
   const strong = wordObject?.strong || wordObject?.strongs
-  const lexiconData = strong ? lookupStrongsNumbers(strong, getLexiconData) : null
+  const lexiconData = strong
+    ? lookupStrongsNumbers(strong, (lexiconId, entryId) => (
+      getLexiconData(lexiconId, entryId, parseRowReference(reference))
+    ))
+    : null
 
   if (!lexiconData) {
     return <span>{wordObject?.text}: no lexicon data</span>
   }
 
+  if (hasLexiconPopupData(lexiconData)) {
+    return <LexiconPopupContent wordObject={wordObject} lexiconData={lexiconData} translate={translate} />
+  }
+
+  // a message that the entry isn't loaded or wasn't found
   return (
     <WordLexiconDetails
       lexiconData={lexiconData}
@@ -34,6 +45,7 @@ function LexiconDetails({ wordObject, getLexiconData }) {
 LexiconDetails.propTypes = {
   wordObject: PropTypes.object,
   getLexiconData: PropTypes.func.isRequired,
+  reference: PropTypes.string,
 }
 
 /**
@@ -43,6 +55,7 @@ LexiconDetails.propTypes = {
 export default function WordLexiconTooltip({
   wordObject,
   getLexiconData,
+  reference,
   disabled = false,
   children,
 }) {
@@ -54,7 +67,7 @@ export default function WordLexiconTooltip({
 
   return (
     <Tooltip
-      title={<LexiconDetails wordObject={wordObject} getLexiconData={getLexiconData} />}
+      title={<LexiconDetails wordObject={wordObject} getLexiconData={getLexiconData} reference={reference} />}
       open={isOpen && !disabled}
       onOpen={() => setIsOpen(true)}
       onClose={() => setIsOpen(false)}
@@ -73,7 +86,7 @@ export default function WordLexiconTooltip({
               border: '1px solid',
               borderColor: 'divider',
               boxShadow: 3,
-              maxWidth: 420,
+              maxWidth: 460, // as on the scripture cards
               // the tooltip flips below the word if there is no room above it. At just under half the window, a
               // long entry always fits on one of the sides, and the rest of it can be scrolled to.
               boxSizing: 'border-box',
@@ -100,8 +113,10 @@ export default function WordLexiconTooltip({
 WordLexiconTooltip.propTypes = {
   /** the word's verseObject, with strong, lemma and morph */
   wordObject: PropTypes.object,
-  /** (lexiconId, entryId) => { [lexiconId]: { [entryId]: gloss } }, from useLexicon */
+  /** (lexiconId, entryId, { chapter, verse }) => { [lexiconId]: { [entryId]: gloss } }, from useLexicon */
   getLexiconData: PropTypes.func,
+  /** the verse of the word, such as `3:14`, to show the sense that the lexicon lists for it */
+  reference: PropTypes.string,
   /** hide the tooltip, for example while dragging a selection */
   disabled: PropTypes.bool,
   children: PropTypes.element.isRequired,

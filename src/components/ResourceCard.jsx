@@ -1196,6 +1196,7 @@ export default function ResourceCard({
             initialSize={quoteSelectorBounds ? { width: quoteSelectorBounds.width, height: quoteSelectorBounds.height } : undefined}
             onBoundsChange={setQuoteSelectorBounds}
             getLexiconData={getLexiconData}
+            reference={addRowReference}
             glQuote={addRowGlQuote}
             onGlQuoteChange={glQuoteHistory ? changeAddRowGlQuote : undefined}
             getSuggestions={getAddRowSuggestions}

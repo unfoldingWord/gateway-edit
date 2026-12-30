@@ -72,6 +72,7 @@ import {
   EnhancedWordAligner,
   TrainingState,
 } from 'enhanced-word-aligner-rcl'
+import { LexiconPopupContent, hasLexiconPopupData } from 'scripture-resources-rcl'
 import { Label } from 'react-bootstrap';
 import isEqual from 'deep-equal';
 import cloneDeep from 'lodash.clonedeep';
@@ -284,12 +285,17 @@ function WordAlignerArea({
   }
 
   function showPopover(PopoverTitle, wordDetails, positionCoord, rawData) {
-    console.log(`showPopover`, rawData)
+    const { token, lexiconData } = rawData || {}
+    // wordDetails is the aligner's own lexicon display; it is used for messages, such as that the entry isn't loaded
+    const wordDetails_ = token && hasLexiconPopupData(lexiconData)
+      ? <LexiconPopupContent wordObject={token} lexiconData={lexiconData} translate={translate} />
+      : wordDetails
+
     setState(prevState => ({
       ...prevState,
       lexiconData: {
         PopoverTitle,
-        wordDetails,
+        wordDetails: wordDetails_,
         positionCoord,
         rawData,
       }

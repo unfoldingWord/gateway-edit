@@ -194,6 +194,7 @@ export default function EditTsvRowDialog({
           initialSize={quoteSelectorSize}
           onBoundsChange={onQuoteSelectorBoundsChange}
           getLexiconData={getLexiconData}
+          reference={reference}
           glQuote={glQuote}
           onGlQuoteChange={glQuoteHistory ? changeGlQuote : undefined}
           getSuggestions={glQuoteHistory

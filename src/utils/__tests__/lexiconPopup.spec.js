@@ -1,4 +1,9 @@
-import { getLexiconPopupData, getLexiconReferences, MAX_OTHER_SENSES } from '../lexiconPopup'
+import {
+  getLexiconPopupData,
+  getLexiconReferences,
+  MAX_OTHER_SENSES,
+  parseRowReference,
+} from '../lexiconPopup'
 
 // shortened entries of en_uhal v0.3.1 and en_ugl v0.6
 const HEBREW_SOURCE = 'UBS Dictionary of Biblical Hebrew v0.9.4'
@@ -139,5 +144,17 @@ describe('getLexiconPopupData', () => {
     expect(getLexiconPopupData(null, { bookId: 'gen', chapter: '1', verse: '1' })).toBeNull()
     expect(getLexiconPopupData(undefined)).toBeNull()
     expect(getLexiconPopupData(spirit).otherSenses).toHaveLength(4)
+  })
+})
+
+describe('parseRowReference', () => {
+  it('splits a verse, a span of verses and an intro', () => {
+    expect(parseRowReference('3:14')).toEqual({ chapter: '3', verse: '14' })
+    expect(parseRowReference('3:14-15')).toEqual({ chapter: '3', verse: '14-15' })
+    expect(parseRowReference('front:intro')).toEqual({ chapter: 'front', verse: 'intro' })
+  })
+
+  it('is empty for references it cannot match to lexicon entries', () => {
+    expect(['1:2-2:3', '1:2,5', '', undefined].map(parseRowReference)).toEqual([{}, {}, {}, {}])
   })
 })
