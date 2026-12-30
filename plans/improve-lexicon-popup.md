@@ -38,7 +38,7 @@ The first version has what is listed here. Set phrases, synonyms, antonyms, vers
 ## Steps
 1. **Data (gateway-edit) - done:** `getLexiconPopupData()` in `src/utils/lexiconPopup.js`, a helper that turns a lexicon entry and verse into what the popup shows, looking in `otherEntries` too. Entries with no senses keep using the `long` text. No new download is needed.
 2. **One component (scripture-resources-rcl) - done:** build `LexiconPopupContent` there and use it on the scripture cards, replacing the tc-ui-toolkit version (still used for messages, until step 5, and by apps that don't give popup data). Keep multi-part Hebrew words, main part first.
-3. **Quote selector and aligner (gateway-edit):** use the same component. The aligner already passes us the word and its lexicon data, so word-aligner-rcl shouldn't need to change.
+3. **Quote selector and aligner (gateway-edit) - done:** use the same component. The aligner passes the word and its lexicon data to `showPopover` in `WordAlignerArea.jsx`, so word-aligner-rcl didn't need to change.
 4. **Style (box, delay, height and scrolling are done; fonts are not):** the white box with border and shadow that the quote selector and warnings use, the same half-second delay, and a maximum height that fits the screen (already done in the quote selector). Hebrew in Ezra, Greek in Noto Sans.
 5. **Messages:** a plain "Loading lexicon…" or "No entry for this word", kept separate from definitions.
 6. **Localization:** all new text goes in `translation.json`. Show definitions as plain text, not HTML; the current English lexicons contain no HTML tags.

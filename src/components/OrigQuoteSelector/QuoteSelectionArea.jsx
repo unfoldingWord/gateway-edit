@@ -21,6 +21,7 @@ export default function QuoteSelectionArea({
   matched = true,
   fontSize = '1.25rem',
   getLexiconData,
+  reference,
   quoteColumn = 'OrigWords',
   previewSelection,
 }) {
@@ -146,6 +147,7 @@ export default function QuoteSelectionArea({
               key={`w${wordIndex}`}
               wordObject={segment.wordObject}
               getLexiconData={getLexiconData}
+              reference={reference}
               disabled={!!drag}
             >
               <span
@@ -186,6 +188,8 @@ QuoteSelectionArea.propTypes = {
   fontSize: PropTypes.string,
   /** optional: shows each word's lexicon entry on hover (see useLexicon) */
   getLexiconData: PropTypes.func,
+  /** the verse shown, such as `3:14` or `3:14-15` */
+  reference: PropTypes.string,
   /** name of the quote column (OrigWords for tWL, Quote for tN), used in messages */
   quoteColumn: PropTypes.string,
   /** word indexes to show as a preview, e.g. while hovering a suggestion */

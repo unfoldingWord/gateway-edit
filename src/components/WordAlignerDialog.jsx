@@ -26,6 +26,7 @@
  */
 
 import React, {
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -185,6 +186,12 @@ function WordAlignerDialog({
     }
     return null;
   }
+
+  // looks up a word for the lexicon popup, with the verse so it can show the sense that the lexicon lists for it
+  const loadLexiconEntry = useCallback((lexiconId, entryId) => {
+    const { chapter, verse } = contextId?.reference || {}
+    return getLexiconData(lexiconId, entryId, { chapter, verse })
+  }, [getLexiconData, contextId])
 
   const alignmentActions = alignerStatus?.actions;
 
@@ -350,7 +357,7 @@ function WordAlignerDialog({
             errorMessage={errorMessage}
             handleDoTrainingClick={handleDoTrainingClick}
             lexiconCache={{}}
-            loadLexiconEntry={getLexiconData}
+            loadLexiconEntry={loadLexiconEntry}
             setEscapeKeyCallback={setEscapeKeyCallback}
             showDialog={!!showDialog}
             sourceLanguageId={sourceLanguageId}
