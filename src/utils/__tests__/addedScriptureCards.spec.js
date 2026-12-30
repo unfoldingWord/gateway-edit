@@ -5,6 +5,7 @@ import {
   findDuplicateCard,
   getAddedCardId,
   getDefaultLayoutRows,
+  isCardOnDefaultBranch,
   parseOriginalRepoUrl,
   removeCard,
   removeFromLayouts,
@@ -27,6 +28,15 @@ describe('added cards list', () => {
     expect(removed.cards).toEqual([{ ...ult, cardNum: 3 }])
     expect(addCard(removed, ust).card.cardNum).toEqual(5)
     expect(EMPTY_ADDED_CARDS.cards).toEqual([])
+  })
+})
+
+describe('isCardOnDefaultBranch', () => {
+  it('uses what was saved, or master for cards saved without it', () => {
+    expect(isCardOnDefaultBranch({ ref: 'main', isDefaultBranch: true })).toBe(true)
+    expect(isCardOnDefaultBranch({ ref: 'master', isDefaultBranch: false })).toBe(false)
+    expect(isCardOnDefaultBranch({ ref: 'master' })).toBe(true)
+    expect(isCardOnDefaultBranch({ ref: 'v86' })).toBe(false)
   })
 })
 

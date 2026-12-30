@@ -227,15 +227,19 @@ Started by the `useEffect` on `[repository]` (around line 420).
 
 ## Step 5: show a gloss
 
-**`getLexiconData(lexiconId, entryId)`** (`useLexicon.jsx:205`) is passed from `WorkspaceContainer` to the
+**`getLexiconData(lexiconId, entryId, reference)`** (`useLexicon.jsx`) is passed from `WorkspaceContainer` to the
 scripture cards, the TSV cards (quote selector word tooltips) and `WordAlignerDialog`. It never fetches:
 
 - If `lexiconGlossesRef.current[entryId]` exists, it returns `{ [lexiconId]: { [entryId]: gloss } }`.
+  `gloss.popup` is what the lexicon popup shows (`getLexiconPopupData()` in `src/utils/lexiconPopup.js`). It uses the
+  optional `reference` (`{ chapter, verse }`) to find the sense listed for the verse. The scripture cards draw it with
+  `LexiconPopupContent` from `scripture-resources-rcl`; the quote selector and aligner still show `gloss.long`.
 - Otherwise it returns a message in the same shape, built by `getReasonForLexiconFailure()` and
   `messageToGloss()` (`{ brief: message, long: message }`). The message is the testament's error
   (`### ERROR: …`), or the step that hasn't finished: `Not ready - searching for lexicon`,
   `Not ready - loading lexicon repo data`, `Not ready - fetching lexicon repo`,
-  `Not ready - initializing glosses`, or otherwise `### ERROR: Gloss not found`.
+  `Not ready - initializing glosses`, or otherwise `### ERROR: Gloss not found`. A message has no `popup`, so the
+  scripture cards show it with the older `WordLexiconDetails` of `tc-ui-toolkit`.
 
 `getLexiconData` is a `useCallback` with `[]` dependencies, so it stays the same function for the components
 that hold it. It reads the current state through `getReasonForLexiconFailureRef`, which is set to the latest

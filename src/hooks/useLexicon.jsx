@@ -22,6 +22,7 @@ import {
   saveLexiconReleasedAt,
   saveToGlossesStore,
 } from '@utils/lexiconHelpers'
+import { getLexiconPopupData } from '@utils/lexiconPopup'
 
 /**
  * Finds, downloads and caches the original-language lexicons (Greek for NT books, Hebrew for OT books)
@@ -64,7 +65,7 @@ import {
  *   actions: {
  *     fetchGlossesForStrongsNumbers: function(string[]): Promise<void>,
  *     fetchGlossesForVerse: function(object[], string): Promise<void>,
- *     getLexiconData: function(string, string|number): object,
+ *     getLexiconData: function(string, string|number, object=): object,
  *     setGreekLexConfig: function(object|null): void,
  *     setHebrewLexConfig: function(object|null): void,
  *   },
@@ -242,6 +243,8 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
   // the cards that hold it) reports the current error and loading state rather than the first render's
   const getReasonForLexiconFailureRef = useRef(getReasonForLexiconFailure)
   getReasonForLexiconFailureRef.current = getReasonForLexiconFailure
+  const bookIdRef = useRef(bookId)
+  bookIdRef.current = bookId
 
   /**
    * external function to get a gloss from the glosses loaded so far (lexiconGlossesRef). Does not fetch - if
@@ -252,10 +255,12 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
    *    is looked up in the current testament's lexicon
    * @param {string|number} entryId - lexicon entry id: the strongs number as a number. Greek drops the extra
    *    last digit (5 for G00050), Hebrew does not (430 for H0430). See lexiconEntryIdFromStrongs in tc-ui-toolkit
+   * @param {object} [reference] - { chapter, verse } of the word in the current book, to find the sense listed for it
    * @return {object} gloss in format `{ [lexiconId]: { [entryId]: gloss } }`, with `brief` put before the text
-   *    in `long` for display (see addBriefToLongGloss)
+   *    in `long` for display (see addBriefToLongGloss), and `popup` with what the lexicon popup shows (see
+   *    getLexiconPopupData). A status or error message has no `popup`.
    */
-  const getLexiconData = useCallback((lexiconId, entryId) => {
+  const getLexiconData = useCallback((lexiconId, entryId, reference = {}) => {
     let gloss = null
 
     if (lexiconGlossesRef.current && entryId) {
@@ -266,7 +271,10 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
         const message = getReasonForLexiconFailureRef.current(defaultMessage, entryId)
         gloss = messageToGloss(message)
       } else {
-        gloss = addBriefToLongGloss(gloss)
+        gloss = {
+          ...addBriefToLongGloss(gloss),
+          popup: getLexiconPopupData(gloss, { bookId: bookIdRef.current, ...reference }),
+        }
       }
     } else { // show error or reason glosses are not loaded
       const defaultMessage = `Not ready - glosses not yet available`
