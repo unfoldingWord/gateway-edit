@@ -479,10 +479,10 @@
     core-js-pure "^3.25.1"
     regenerator-runtime "^0.13.11"
 
-"@babel/runtime-corejs3@^7.26.9":
-  version "7.29.0"
-  resolved "https://registry.yarnpkg.com/@babel/runtime-corejs3/-/runtime-corejs3-7.29.0.tgz#56cd28ec515364482afeb880b476936a702461b9"
-  integrity sha512-TgUkdp71C9pIbBcHudc+gXZnihEDOjUAmXO1VO4HHGES7QLZcShR0stfKIxLSNIYx2fqhmJChOjm/wkF8wv4gA==
+"@babel/runtime-corejs3@^7.29.7":
+  version "7.29.20"
+  resolved "https://registry.yarnpkg.com/@babel/runtime-corejs3/-/runtime-corejs3-7.29.20.tgz#679c2dba6a066572e2079f48601de90339a4286d"
+  integrity sha512-fVN8GeOl+sFlesM8UMQRbZD/OyYSoMT7BJVK0Co6o5Zc0e3SsyXTDWNdRQ3B58OrxvXNkY892+taqRoSQOmDRA==
   dependencies:
     core-js-pure "^3.48.0"
 
@@ -4823,9 +4823,9 @@ core-js-pure@^3.25.1:
   integrity sha512-v94gUjN5UTe1n0yN/opTihJ8QBWD2O8i19RfTZR7foONPWArnjB96QA/wk5ozu1mm6ja3udQCzOzwQXTxi3xOQ==
 
 core-js-pure@^3.48.0:
-  version "3.48.0"
-  resolved "https://registry.yarnpkg.com/core-js-pure/-/core-js-pure-3.48.0.tgz#7d5a3fe1ec3631b9aa76a81c843ac2ce918e5023"
-  integrity sha512-1slJgk89tWC51HQ1AEqG+s2VuwpTRr8ocu4n20QUcH1v9lAN0RXen0Q0AABa/DK1I7RrNWLucplOHMx8hfTGTw==
+  version "3.52.0"
+  resolved "https://registry.yarnpkg.com/core-js-pure/-/core-js-pure-3.52.0.tgz#6540aec208568a072014dff1188788bc0288c796"
+  integrity sha512-X6SB0nPr4k21i2We4CaWdbFdLHGqhSqc9OI/ZjwAgswEaTZgEJt7Jy3KmmXCWsrA0B8C5NWr/4Z958YwdJzfFg==
 
 core-js@^1.0.0:
   version "1.2.7"
@@ -6882,15 +6882,6 @@ fs-constants@^1.0.0:
   resolved "https://registry.yarnpkg.com/fs-constants/-/fs-constants-1.0.0.tgz#6be0de9be998ce16af8afc24497b9ee9b7ccd9ad"
   integrity sha512-y6OAwoSIf7FyjMIv94u+b5rdheZEjzR63GTyZJm5qh4Bi+2YgwLCcI/fPFZkL5PSixOt6ZNKm+w+Hfp/Bciwow==
 
-fs-extra@6.0.1:
-  version "6.0.1"
-  resolved "https://registry.yarnpkg.com/fs-extra/-/fs-extra-6.0.1.tgz#8abc128f7946e310135ddc93b98bddb410e7a34b"
-  integrity sha512-GnyIkKhhzXZUWFCaJzvyDLEEgDkPfb4/TPvJCJVuS8MWZgoSsErf++QpiAlDnKFcqhRlm+tIOcencCjyJE6ZCA==
-  dependencies:
-    graceful-fs "^4.1.2"
-    jsonfile "^4.0.0"
-    universalify "^0.1.0"
-
 fs-extra@^10.0.0:
   version "10.1.0"
   resolved "https://registry.yarnpkg.com/fs-extra/-/fs-extra-10.1.0.tgz#02873cfbc4084dde127eaa5f9905eef2325d1abf"
@@ -7141,15 +7132,16 @@ gitea-react-toolkit@2.4.2:
     utf8 "3.0.0"
 
 gitea-react-toolkit@^2.4.1:
-  version "2.4.1"
-  resolved "https://registry.yarnpkg.com/gitea-react-toolkit/-/gitea-react-toolkit-2.4.1.tgz#7d9d0a27f84515f2bcaf819ad1ee3466718d0b33"
-  integrity sha512-ZLX4WkHfpiK8IVZMT8yGTDnKR2Sb4mFtxhgqDU6+2fBLocHIa7ebC4Qa3ItlOAJYAZ+qBp/9HQwUQCrmS3WY4A==
+  version "2.4.4"
+  resolved "https://registry.yarnpkg.com/gitea-react-toolkit/-/gitea-react-toolkit-2.4.4.tgz#6a1680ad683c8e245aff87a40df6cd71d5947424"
+  integrity sha512-NW3AcUP/3bQLKMC06PRtGkwrIXDhFRliLRyEYUfCBBVjLhU52RG/E3r/ItiE3tUkL6fAv6KEdgc5F5T0n0Trpg==
   dependencies:
     awesome-debounce-promise "2.1.0"
     axios "0.19.0"
     axios-cache-adapter "2.4.1"
     base-64 "0.1.0"
     deep-equal "^2.0.5"
+    diff "8.0.3"
     js-base64 "^3.7.2"
     jszip "^3.5.0"
     localforage "1.7.3"
@@ -10618,7 +10610,7 @@ path-exists@^4.0.0:
   resolved "https://registry.yarnpkg.com/path-exists/-/path-exists-4.0.0.tgz#513bdbe2d3b95d7762e8c1137efa195c6c61b5b3"
   integrity sha512-ak9Qy5Q7jYb2Wwcey5Fpvg2KoAc/ZIhLSLOSBmRmygPsGwkVVt0fZa0qrtMz+m6tJTAHfZQ8FnmB4MG4LWy7/w==
 
-path-extra@^4.2.1, path-extra@^4.3.0:
+path-extra@^4.3.0:
   version "4.3.0"
   resolved "https://registry.yarnpkg.com/path-extra/-/path-extra-4.3.0.tgz#480cae968c698f779c4db939442fb2b871e89385"
   integrity sha512-ZzYeovxrO9rxKHJ27kFjF8oKnN4U7y463Y4WH7PC3wH5GzEPVdX32Z2ayy3lwMIM2iGKkq6XuufeSRblgHNnhQ==
@@ -11947,9 +11939,10 @@ schema-utils@^3.0.0:
     ajv "^6.12.5"
     ajv-keywords "^3.5.2"
 
-"scripture-resources-rcl@file:../scripture-resources-rcl/scripture-resources-rcl-v6.6.3-beta.1.tgz":
-  version "6.6.3-beta.1"
-  resolved "file:../scripture-resources-rcl/scripture-resources-rcl-v6.6.3-beta.1.tgz#4bdef898aed443a31d96883049356adbae9b94f2"
+scripture-resources-rcl@6.6.3:
+  version "6.6.3"
+  resolved "https://registry.yarnpkg.com/scripture-resources-rcl/-/scripture-resources-rcl-6.6.3.tgz#1cea1138f9a3d68bd196fecdd68841861348d666"
+  integrity sha512-caIVGA1CvsE7ZXaKNxT9HDdOFD2hW+iwcf4ezxB1FDFz18WuMrEt5A1SZGMkEkNu0kPEdBFKhHDybOP3ABdSeg==
   dependencies:
     bible-reference-range "^1.1.0"
     deep-freeze "^0.0.1"
@@ -11978,7 +11971,12 @@ semver@^6.0.0, semver@^6.3.0:
   resolved "https://registry.yarnpkg.com/semver/-/semver-6.3.0.tgz#ee0a64c8af5e8ceea67687b133761e1becbd1d3d"
   integrity sha512-b39TBaTSfV6yBrapU89p5fKekE2m/NwnDocOVruQFS1/veMgdzuPcnOM34M6CwxW8jH/lxEa5rBoDeUwu5HHTw==
 
-semver@^6.1.1, semver@^6.3.1:
+semver@^6.1.1:
+  version "6.3.2"
+  resolved "https://registry.yarnpkg.com/semver/-/semver-6.3.2.tgz#f50413fbe5a686c6379385b2e8789b61c124a3c7"
+  integrity sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==
+
+semver@^6.3.1:
   version "6.3.1"
   resolved "https://registry.yarnpkg.com/semver/-/semver-6.3.1.tgz#556d2ef8689146e46dcea4bfdd095f3434dffcb4"
   integrity sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==
@@ -12151,9 +12149,10 @@ simple-swizzle@^0.2.2:
   dependencies:
     is-arrayish "^0.3.1"
 
-"single-scripture-rcl@file:../single-scripture-rcl/single-scripture-rcl-v3.5.11-beta.2.tgz":
-  version "3.5.11-beta.2"
-  resolved "file:../single-scripture-rcl/single-scripture-rcl-v3.5.11-beta.2.tgz#75609de31ebb1f5a2aa5522f5d33df7d786105ac"
+single-scripture-rcl@3.5.11:
+  version "3.5.11"
+  resolved "https://registry.yarnpkg.com/single-scripture-rcl/-/single-scripture-rcl-3.5.11.tgz#93b3dc3b6f2d4aa00c72b14cf74e28f2b5ab2bbc"
+  integrity sha512-A7j7xn6rl3EhyaTJogyljQ843G+svDt9mO7WqEcaf1B+B5ut7I03FXJjcXbUNsOV0AkJcnaRiWvHoQL40PojDA==
   dependencies:
     "@react-hookz/deep-equal" "^1.0.4"
     "@types/react" "^17.0.0"
@@ -13117,9 +13116,10 @@ transform-runtime@0.0.0:
   resolved "https://registry.yarnpkg.com/transform-runtime/-/transform-runtime-0.0.0.tgz#e714d9b69211dd9537939d50e3aa5788c442b85c"
   integrity sha512-PX3vXzO8lucrVm82vZb7BABBLHyMDPGzn9zElHr+DnvtS3JPXtqwB1iTRe+D6iFXYmjtAF3zH7O0Xc5XpLpMEg==
 
-"translation-helps-rcl@file:../translation-helps-rcl/translation-helps-rcl-v3.6.14-beta.0.tgz":
-  version "3.6.14-beta.0"
-  resolved "file:../translation-helps-rcl/translation-helps-rcl-v3.6.14-beta.0.tgz#8a439ea88d47d948711f3c79dd07c824e4174256"
+translation-helps-rcl@3.6.14:
+  version "3.6.14"
+  resolved "https://registry.yarnpkg.com/translation-helps-rcl/-/translation-helps-rcl-3.6.14.tgz#f64547f1289f81d7a431975b4036fb3a2b8a5866"
+  integrity sha512-9Wr4AzXrs8pTSTcKqvBQ89Sd7J+LTQp7VCb1qmhEoZKPAAcxyYO68XrMGoo2KcUKrzyEp3v1KxqrOaB2M+QJOA==
   dependencies:
     "@gwdevs/extensible-rcl" "^1.0.1"
     "@mui/styled-engine" "npm:@mui/styled-engine-sc@latest"
@@ -13628,14 +13628,14 @@ use@^3.1.0:
   resolved "https://registry.yarnpkg.com/use/-/use-3.1.1.tgz#d50c8cac79a19fbc20f2911f56eb973f4e10070f"
   integrity sha512-cwESVXlO3url9YWlFW/TA9cshCEhtu7IKJ/p5soJ/gGpj7vbvFrAY/eIioQ6Dw23KjZhYgiIo8HOs1nQ2vr/oQ==
 
-usfm-js@3.4.3, usfm-js@^3.4.3:
+usfm-js@3.4.3:
   version "3.4.3"
   resolved "https://registry.yarnpkg.com/usfm-js/-/usfm-js-3.4.3.tgz#dffa5a00cdbf7c02df89f6e876136df6aa532361"
   integrity sha512-c5d2dzmSnEfFSPfMXnnycIPwdw8ryBsb2r2CUEwiXpsUMm+gDmhFz5GGOufYP5rGGVwAssHdSM8oOkcaHz+Hwg==
   dependencies:
     lodash.clonedeep "^4.5.0"
 
-usfm-js@3.5.0, usfm-js@^3.5.0:
+usfm-js@3.5.0, usfm-js@^3.4.3, usfm-js@^3.5.0:
   version "3.5.0"
   resolved "https://registry.yarnpkg.com/usfm-js/-/usfm-js-3.5.0.tgz#fd209825e091af5069bf85dce89c7a2dde63724d"
   integrity sha512-gfSaqcxnWX0ZOInwZcyXUbn0qkVopQd3JWsZgEEfVjntb2yN8ojy6tyCqg+6AIv6MB6LZKwvuAT7nooexeUjDw==
@@ -13681,9 +13681,9 @@ uuid@^8.3.2:
   integrity sha512-+NYs2QeMWy+GWFOEm9xnn6HCDp0l7QBD7ml8zLUmJ+93Q5NF0NocErnwkTkXVFNiX3/fpC6afS8Dhb/gz7R7eg==
 
 uw-quote-helpers@^1.1.8:
-  version "1.1.8"
-  resolved "https://registry.yarnpkg.com/uw-quote-helpers/-/uw-quote-helpers-1.1.8.tgz#a7889e025951d12aa76ecb3362258f5c7ab99d9b"
-  integrity sha512-/uLPoxcyoiRiaKnOzmrLPdGG6Ru2Ts2EN6/maEe2Bzx7w1WSigvlifewWVzaekWZz3mn6HpyTQRjXF5y4MfnzQ==
+  version "1.1.10"
+  resolved "https://registry.yarnpkg.com/uw-quote-helpers/-/uw-quote-helpers-1.1.10.tgz#df3ae698c5644bcb998842d4295db3ff2820d98a"
+  integrity sha512-kiHZkmuHRcp8+yuCDZIf/pg4WaQO5zvoWtuhGf7VpZOHXf1pKAygEWi4/Pnr6PaqxM6fft/+IXAMsGVn9dW/fQ==
   dependencies:
     bible-reference-range "^1.1.1"
     string-punctuation-tokenizer "^2.2.0"
@@ -14059,27 +14059,13 @@ word-aligner-rcl@1.3.7:
     wordmap "^0.6.0"
     wordmap-lexer "^0.3.6"
 
-word-aligner@1.1.1, word-aligner@^1.1.1:
+word-aligner@1.1.1, word-aligner@^1.0.0, word-aligner@^1.1.1:
   version "1.1.1"
   resolved "https://registry.yarnpkg.com/word-aligner/-/word-aligner-1.1.1.tgz#909c2b10d44614b73db07674837be482ae809535"
   integrity sha512-aS5ubmtDzwmXUQKLbXdTpEsZ42T+3CShezyJsREViEFT6166VczIOODfXxRI6KU4lAUbJ+mpmRGCy9JvQkfruA==
   dependencies:
     babel-runtime "^6.26.0"
     lodash "^4.17.11"
-    string-punctuation-tokenizer "2.0.0"
-    transform-runtime "0.0.0"
-
-word-aligner@^1.0.0:
-  version "1.0.2"
-  resolved "https://registry.yarnpkg.com/word-aligner/-/word-aligner-1.0.2.tgz#7b47a913421337c44b340b424b420cb5ce3ac945"
-  integrity sha512-alc0TltIlBhFB2kEG3tvWVeH/FdD4i0h/fBAJ1kDdlcHcNW4wdbYDGriCW7ikDQYicKtvCJBIG6II8IXjbHTww==
-  dependencies:
-    babel-runtime "^6.26.0"
-    fs-extra "6.0.1"
-    lodash "^4.17.11"
-    path "0.12.7"
-    path-extra "^4.2.1"
-    rimraf "^2.6.2"
     string-punctuation-tokenizer "2.0.0"
     transform-runtime "0.0.0"
 
@@ -14223,11 +14209,11 @@ xregexp@^4.1.1:
     "@babel/runtime-corejs3" "^7.12.1"
 
 xregexp@^5.1.1:
-  version "5.1.2"
-  resolved "https://registry.yarnpkg.com/xregexp/-/xregexp-5.1.2.tgz#ae4979868313d2f4dc4da9ab31ff5c2352fb969e"
-  integrity sha512-6hGgEMCGhqCTFEJbqmWrNIPqfpdirdGWkqshu7fFZddmTSfgv5Sn9D2SaKloR79s5VUiUlpwzg3CM3G6D3VIlw==
+  version "5.1.3"
+  resolved "https://registry.yarnpkg.com/xregexp/-/xregexp-5.1.3.tgz#d3734782f183109a315f136df08f85198297d346"
+  integrity sha512-7uOg8BVk9kt6HnkeBdyW3VEq7KXzs4un/Efge4AN1FsAMzM6fYexggbWWkQcfHExQpQEoNkWXnr4wSWpqtx49Q==
   dependencies:
-    "@babel/runtime-corejs3" "^7.26.9"
+    "@babel/runtime-corejs3" "^7.29.7"
 
 xss@^1.0.14:
   version "1.0.15"
