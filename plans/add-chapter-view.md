@@ -3,7 +3,7 @@
 ## What the user sees
 - The "Show whole chapter" button that added read-only cards already have, on all three built-in cards. Each card remembers its own setting.
 - The current verse is marked and scrolled to. It works as it does today: edit, align, save, warnings and quote highlighting. The other verses are read-only.
-- Clicking another verse's number goes to that verse, with the usual unsaved-changes prompt first.
+- Clicking another verse's number asks first, then goes to that verse (see the dialogs in Phase 2).
 
 ## What I found
 - `single-scripture-rcl` 3.5.12, already installed here, has `ChapterView` and the button. One line in `ScriptureCard.tsx` (`canShowChapter = readOnly && !usingOriginalBible`) limits them to added cards.
@@ -15,15 +15,20 @@
 2. **Keep the current verse live (single-scripture-rcl):** `ChapterView` shows the existing `ScripturePane` for each current verse, and plain text for the rest. Switching views must not remount the panes, so unsaved edits survive. Added cards get the same layout.
 3. **While editing (single-scripture-rcl):** disable the view button when a verse's text box is open, as the align button does.
 4. **Go to a verse (single-scripture-rcl):** add an optional `onVerseSelect({ chapter, verse })` prop. Verse numbers are keyboard-accessible buttons only when it is given. A verse span goes to its first verse.
-5. **Connect it (gateway-edit):** in `WorkspaceContainer.jsx`, pass `onVerseSelect` to all scripture cards. It calls `checkUnsavedChanges()`, then `onReferenceChange()`.
+5. **Connect it (gateway-edit):** in `WorkspaceContainer.jsx`, pass `onVerseSelect` to all scripture cards. It shows the Phase 2 dialog, then calls `onReferenceChange()`.
 6. **Lexicon (both repos):** the original language card reports when it shows a chapter. `WorkspaceContainer` then loads that chapter's entries in one request, after the current verse's. `useLexicon` skips requests made during another, so it must queue this one.
 7. **Text and docs:** add the verse button's label to `translation.json` and the RCL's `localize.ts`; update the card's README.
 8. **Release:** publish `single-scripture-rcl`, then update its version in `package.json`.
 
-## Phase 2 (later): edit any verse
-1. Clicking another verse's text in an editable card checks for unsaved changes first, using the same prompt as Phase 1's verse numbers. If the user cancels, nothing changes.
-2. Otherwise the app goes to that verse, and all the cards update to it.
-3. The clicked verse then opens for editing in the card where it was clicked, once that card has updated.
+## Phase 2: edit any verse
+1. **Dialogs (done, gateway-edit):** clicking a verse other than the current one always asks first, and names the verse it would go to (`useGoToVersePrompt`). Verse numbers and verse text use it.
+   - No unsaved changes: a regular dialog, with Stay and Continue.
+   - Unsaved changes on any card: a warning dialog, with "Stay and keep changes" and "Continue and lose changes". Continuing drops the changes, so the browser's own prompt doesn't also appear.
+2. **Verse text (done, single-scripture-rcl):** clicking another verse's text in an editable card does the same as clicking its number.
+3. If the user continues, the app goes to that verse, and all the cards update to it.
+4. **Opening (done, single-scripture-rcl):** if the verse's text was clicked, it then opens for editing in that card, once the card has updated. `onVerseSelect` returns a promise of `false` if the user stays.
+5. **Leaving a text box (done, single-scripture-rcl):** an edit is reported as unsaved right away, and is dropped if the verse changes before it is processed. Before, changing verse within half a second put the text in the new verse, with no prompt.
+6. **Release:** publish `single-scripture-rcl`, then update its version in `package.json`.
 - Only the current verse is ever live, so saving and aligning don't need to change.
 
 ## Verification

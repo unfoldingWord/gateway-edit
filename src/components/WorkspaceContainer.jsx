@@ -65,6 +65,7 @@ import WordAlignerDialog from '@components/WordAlignerDialog'
 import useAddedScriptureCards from '@hooks/useAddedScriptureCards'
 import useLexicon from '@hooks/useLexicon'
 import useGlQuoteHistory from '@hooks/useGlQuoteHistory'
+import useGoToVersePrompt from '@hooks/useGoToVersePrompt'
 import useWindowDimensions from '@hooks/useWindowDimensions'
 import { translate } from '@utils/lexiconHelpers'
 import { getAddedCardId, getDefaultLayoutRows, isCardOnDefaultBranch } from '@utils/addedScriptureCards'
@@ -165,6 +166,7 @@ function WorkspaceContainer() {
       mainScreenRef,
       mergeCheck,
       owner,
+      savedChanges,
       scriptureOwner,
       selectedQuote,
       server,
@@ -175,7 +177,7 @@ function WorkspaceContainer() {
     },
     actions: {
       logout,
-      checkUnsavedChanges,
+      discardUnsavedChanges,
       onReferenceChange,
       setAuthError,
       setCardsLoadingUpdate,
@@ -552,17 +554,19 @@ function WorkspaceContainer() {
     setState( { currentVerseReference: null, wordAlignerStatus: null })
   }, [chapter, verse, bookId])
 
-  /**
-   * go to a verse that the user clicked in the chapter view of a scripture card
-   * @param {object} reference - { chapter, verse }
-   */
-  async function onVerseSelect({ chapter, verse }) {
-    if (await checkUnsavedChanges()) {
+  // asks before going to a verse that the user clicked in the chapter view of a scripture card
+  const { onVerseSelect, promptProps: goToVersePromptProps } = useGoToVersePrompt({
+    bookId,
+    currentReference: scriptureReference,
+    discardUnsavedChanges,
+    goToVerse: ({ chapter, verse }) => {
       // TRICKY - the cards may be at the verse of a note, so clear it in case the app's own verse doesn't change
       setState({ currentVerseReference: null })
       onReferenceChange(bookId, chapter, verse)
-    }
-  }
+    },
+    savedChanges,
+    translate,
+  })
 
   const commonScriptureCardConfigs = {
     appRef,
@@ -1284,6 +1288,7 @@ useEffect(() => {
           reference={{ bookId, chapter, verse }}
           translate={translate}
         />
+        {goToVersePromptProps && <PromptDialog {...goToVersePromptProps} />}
         {cardToRemove && (
           <PromptDialog
             open

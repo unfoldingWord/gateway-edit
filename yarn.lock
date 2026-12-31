@@ -12149,10 +12149,10 @@ simple-swizzle@^0.2.2:
   dependencies:
     is-arrayish "^0.3.1"
 
-single-scripture-rcl@3.5.13:
-  version "3.5.13"
-  resolved "https://registry.yarnpkg.com/single-scripture-rcl/-/single-scripture-rcl-3.5.13.tgz#685a5ff4a8a55cea0c12354ebead0faccba7c168"
-  integrity sha512-uoiN+65skct9tk+V81o2KvI47yluqoP5z/a6NmEUa7Ren3/cSPo7OWiDT1lQW/RVDCzAiSqXpfb0vjRyA3OJvg==
+single-scripture-rcl@3.5.14:
+  version "3.5.14"
+  resolved "https://registry.yarnpkg.com/single-scripture-rcl/-/single-scripture-rcl-3.5.14.tgz#7544948467b79bd8d4220c4085d0b21af0996eff"
+  integrity sha512-mNtpGKo1QKuAL0R1QgIXVCWlGVDSxikgm/KIKgfNN7v5R0q0aZv4FtKtWHzp3uvz4xTnJR5RbJgX7dkPqrwz6Q==
   dependencies:
     "@react-hookz/deep-equal" "^1.0.4"
     "@types/react" "^17.0.0"
