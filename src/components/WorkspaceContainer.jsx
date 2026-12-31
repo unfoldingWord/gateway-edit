@@ -175,6 +175,8 @@ function WorkspaceContainer() {
     },
     actions: {
       logout,
+      checkUnsavedChanges,
+      onReferenceChange,
       setAuthError,
       setCardsLoadingUpdate,
       setCardsLoadingMerge,
@@ -230,7 +232,12 @@ function WorkspaceContainer() {
 
   const { actions: { checkUserAuthentication } } = useContext(AuthContext)
 
-  const { actions: { fetchGlossesForVerse, getLexiconData } } = useLexicon({
+  const {
+    state: { origlangLexConfig },
+    actions: {
+      fetchGlossesForChapter, fetchGlossesForVerse, getLexiconData,
+    },
+  } = useLexicon({
     bookId,
     languageId,
     server,
@@ -545,6 +552,18 @@ function WorkspaceContainer() {
     setState( { currentVerseReference: null, wordAlignerStatus: null })
   }, [chapter, verse, bookId])
 
+  /**
+   * go to a verse that the user clicked in the chapter view of a scripture card
+   * @param {object} reference - { chapter, verse }
+   */
+  async function onVerseSelect({ chapter, verse }) {
+    if (await checkUnsavedChanges()) {
+      // TRICKY - the cards may be at the verse of a note, so clear it in case the app's own verse doesn't change
+      setState({ currentVerseReference: null })
+      onReferenceChange(bookId, chapter, verse)
+    }
+  }
+
   const commonScriptureCardConfigs = {
     appRef,
     authentication,
@@ -559,6 +578,7 @@ function WorkspaceContainer() {
     loggedInUser,
     mergeCheck,
     onResourceError,
+    onVerseSelect,
     originalLanguageOwner: scriptureOwner,
     originalScriptureBookObjects,
     reference: scriptureReference,
@@ -606,6 +626,8 @@ function WorkspaceContainer() {
   // for GL quote suggestions; used only while it is the literal bible (ULT/GLT) of the current owner,
   // GL and book, since the user can switch that card to another bible
   const [literalCardBook, setLiteralCardBook] = useState(null)
+  // the chapter that the original language card shows, null if it shows only the current verse
+  const [originalChapterShown, setOriginalChapterShown] = useState(null)
 
   // counts the tWL card's saves; the tW Article card loads its own copy of the tWL file, so it
   // loads it again on each change to show added, deleted and changed rows
@@ -834,6 +856,7 @@ function WorkspaceContainer() {
         originalLanguageOwner: scriptureOwner,
       },
       ...commonScriptureCardConfigs,
+      onChapterViewChange: setOriginalChapterShown,
     },
     {
       title: 'Simplified Translation',
@@ -1163,6 +1186,7 @@ useEffect(() => {
    * @dependency scriptureReference - Triggers when user navigates to a different verse
    * @dependency originalScriptureBookObjects - Triggers when original scripture data loads
    * @dependency originalLanguageId - Triggers when switching between Hebrew/Greek contexts
+   * @dependency origlangLexConfig - Triggers when the lexicon is found, which can be after the verse is loaded
    */
   useEffect(() => { // pre-cache glosses on verse change
     const fetchGlossDataForVerse = async () => {
@@ -1183,7 +1207,13 @@ useEffect(() => {
     if (originalScriptureBookObjects && scriptureReference?.projectId) {
       fetchGlossDataForVerse()
     }
-  }, [scriptureReference, originalScriptureBookObjects, originalLanguageId ])
+  }, [scriptureReference, originalScriptureBookObjects, originalLanguageId, origlangLexConfig])
+
+  useEffect(() => { // also cache glosses for the chapter that the original language card shows
+    const chapterVerses = originalChapterShown && originalScriptureBookObjects?.chapters?.[originalChapterShown]
+    const verseObjects = chapterVerses && Object.values(chapterVerses).flatMap(verse => verse?.verseObjects || [])
+    fetchGlossesForChapter(verseObjects || null, originalLanguageId)
+  }, [originalChapterShown, originalScriptureBookObjects, originalLanguageId, origlangLexConfig])
 
   return (
     (!workspaceReady) ? // Do not render workspace until user logged in and we have user settings

@@ -200,9 +200,14 @@ Started by the `useEffect` on `[repository]` (around line 420).
    - if glosses are already loaded, calls `fetchGlossesForStrongsNumbers(strongs)` now. Otherwise the
      `useEffect` on `[lexCacheInit, strongsNumbersInVerse]` (**`updateGlossesForLatestVerse()`**, around
      line 476) calls it once step 3 has set `lexCacheInit`.
-3. **`fetchGlossesForStrongsNumbers(strongs)`** (`useLexicon.jsx:262`), skipped while a fetch is running
-   (`fetchingGlosses`):
-   1. `fetchFromGlossesStore(getGlossesCachePath())`: the glosses extracted before (or `{}`);
+
+   When the original language card shows a whole chapter, it tells `WorkspaceContainer` with
+   `onChapterViewChange`, which calls **`fetchGlossesForChapter(verseObjects, languageId)`**. It saves the
+   chapter's Strong's numbers, and a `useEffect` loads them in one fetch, after the current verse's.
+3. **`fetchGlossesForStrongsNumbers(strongs)`** (`useLexicon.jsx`). Fetches run one at a time, in order
+   (`createTaskQueue()`); `fetchingGlosses` is true until the last one is done:
+   1. `fetchFromGlossesStore(getGlossesCachePath())`: the glosses extracted before (or `{}`). If they have every
+      entry, apart from those already known to be missing (`missingEntriesRef`), steps 2 and 3 are skipped;
    2. **`getFilesFromCachedLexicon()`** → `getFilesFromRepoZip()` → **`getZip()`** (gitea-react-toolkit
       `zip-core.js`): reads the `ArrayBuffer` from `zip-store` and unzips it with
       **`JSZip.loadAsync()`**. Returns `zip.files`, the entries keyed by path. Does not download.
@@ -243,8 +248,8 @@ scripture cards, the TSV cards (quote selector word tooltips) and `WordAlignerDi
   - `Loading lexicon…`: a step hasn't finished.
   - `The lexicon could not be loaded`: the testament has an error.
   - `No entry for this word`: it was looked up and isn't in the lexicon (`missingEntriesRef`).
-  - `Go to this word's verse to load its entry`: it wasn't looked up. Only the current verse's words are, so this can
-    be a word in the second verse of a tN row for `1:3-4`.
+  - `Go to this word's verse to load its entry`: it wasn't looked up. Only the words of the current verse, and of
+    the chapter if the original language card shows it, are looked up.
 
 `getLexiconData` is a `useCallback` with `[]` dependencies, so it stays the same function for the components
 that hold it. It reads the current state through `getMessageGlossRef`, which is set to the latest
@@ -256,8 +261,8 @@ render's `getMessageGloss()` on every render.
 |---|---|
 | No repo found has a manifest project with `format: json` (e.g. a markdown-only lexicon) | `findBestLexicon()` returns `null` after all tries; the testament's error is set; nothing is downloaded. |
 | Manifest has a JSON project but the zip has no `<lexiconPath>/1.json` | Zip is downloaded, the check still fails, `Could not load … lexicon repo zip` is set, `lexCacheInit` stays `false`, no glosses. The zip is downloaded again on every page load, since the check fails each time. |
-| Some entries have no `.json` file | Those entries are skipped without an error and tried again for later verses; other glosses work. |
-| Some entry files are not valid JSON objects | Those entries are skipped with a console warning and tried again for later verses; other glosses work. The popup shows `No entry for this word` for them. |
+| Some entries have no `.json` file | Those entries are skipped without an error, and not tried again until the page is reloaded; other glosses work. |
+| Some entry files are not valid JSON objects | Those entries are skipped with a console warning, and not tried again until the page is reloaded; other glosses work. The popup shows `No entry for this word` for them. |
 
 Markdown (`.md`) lexicon entries are not supported: step 1 accepts only `format: json`, and step 4 reads
 only `<entryId>.json` with `JSON.parse`.

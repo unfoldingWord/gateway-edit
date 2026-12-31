@@ -345,6 +345,7 @@
   "alignment.valid"                 : "Alignment is Valid",
   "alignment.invalid"               : "Alignment is Invalid",
   "card.chapter_view"               : "Show whole chapter",
+  "card.go_to_verse"                : "Go to {{reference}}",
   "card.markdown"                   : "Markdown",
   "card.minimize"                   : "Minimize",
   "card.preview"                    : "Preview",
