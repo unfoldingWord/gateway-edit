@@ -11939,10 +11939,9 @@ schema-utils@^3.0.0:
     ajv "^6.12.5"
     ajv-keywords "^3.5.2"
 
-scripture-resources-rcl@6.6.4:
-  version "6.6.4"
-  resolved "https://registry.yarnpkg.com/scripture-resources-rcl/-/scripture-resources-rcl-6.6.4.tgz#5e8959a22f81e6421122301b3433ff7319691baa"
-  integrity sha512-97KLVoj/oLzrzaSCbx/ps9bA6n/FOrKd7nAbBy5102Bt/F9TdmPhC3u7AVuUWOiioQ5YIbG0L7J1DNM1HT76dA==
+"scripture-resources-rcl@file:../scripture-resources-rcl/scripture-resources-rcl-v6.6.5-beta.1.tgz":
+  version "6.6.5-beta.1"
+  resolved "file:../scripture-resources-rcl/scripture-resources-rcl-v6.6.5-beta.1.tgz#2f2ab9c3179a007cf3e1c3bc7c7a57cc5deec2b0"
   dependencies:
     bible-reference-range "^1.1.0"
     deep-freeze "^0.0.1"

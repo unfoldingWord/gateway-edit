@@ -1,4 +1,6 @@
+import translations from '../../common/translation.json'
 import {
+  getLexiconMessageKey,
   getLexiconPopupData,
   getLexiconReferences,
   MAX_OTHER_SENSES,
@@ -156,5 +158,19 @@ describe('parseRowReference', () => {
 
   it('is empty for references it cannot match to lexicon entries', () => {
     expect(['1:2-2:3', '1:2,5', '', undefined].map(parseRowReference)).toEqual([{}, {}, {}, {}])
+  })
+})
+
+describe('getLexiconMessageKey', () => {
+  const getMessage = status => translations[getLexiconMessageKey(status)]
+
+  it('says that there is no entry only if the word was looked up', () => {
+    expect(getMessage({ isMissing: true })).toEqual('No entry for this word')
+    expect(getMessage({ isMissing: false })).toEqual('Go to this word\'s verse to load its entry')
+  })
+
+  it('says that the lexicon is loading, or could not be loaded', () => {
+    expect(getMessage({ isLoading: true, isMissing: true })).toEqual('Loading lexicon…')
+    expect(getMessage({ error: 'no zip', isLoading: true })).toEqual('The lexicon could not be loaded')
   })
 })

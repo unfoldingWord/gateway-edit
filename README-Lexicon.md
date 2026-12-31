@@ -238,12 +238,17 @@ scripture cards, the TSV cards (quote selector word tooltips) and `WordAlignerDi
   `messageToGloss()` (`{ brief: message, long: message }`). The message is the testament's error
   (`### ERROR: …`), or the step that hasn't finished: `Not ready - searching for lexicon`,
   `Not ready - loading lexicon repo data`, `Not ready - fetching lexicon repo`,
-  `Not ready - initializing glosses`, or otherwise `### ERROR: Gloss not found`. A message has no `popup`, so the
-  scripture cards, quote selector and aligner show it with the older `WordLexiconDetails` of `tc-ui-toolkit`.
+  `Not ready - initializing glosses`, or otherwise `### ERROR: Gloss not found`. Its
+  `popup.text` is what the user sees in place of a definition, chosen by `getLexiconMessageKey()`:
+  - `Loading lexicon…`: a step hasn't finished.
+  - `The lexicon could not be loaded`: the testament has an error.
+  - `No entry for this word`: it was looked up and isn't in the lexicon (`missingEntriesRef`).
+  - `Go to this word's verse to load its entry`: it wasn't looked up. Only the current verse's words are, so this can
+    be a word in the second verse of a tN row for `1:3-4`.
 
 `getLexiconData` is a `useCallback` with `[]` dependencies, so it stays the same function for the components
-that hold it. It reads the current state through `getReasonForLexiconFailureRef`, which is set to the latest
-render's `getReasonForLexiconFailure()` on every render.
+that hold it. It reads the current state through `getMessageGlossRef`, which is set to the latest
+render's `getMessageGloss()` on every render.
 
 ## What happens when the JSON is missing
 
@@ -252,7 +257,7 @@ render's `getReasonForLexiconFailure()` on every render.
 | No repo found has a manifest project with `format: json` (e.g. a markdown-only lexicon) | `findBestLexicon()` returns `null` after all tries; the testament's error is set; nothing is downloaded. |
 | Manifest has a JSON project but the zip has no `<lexiconPath>/1.json` | Zip is downloaded, the check still fails, `Could not load … lexicon repo zip` is set, `lexCacheInit` stays `false`, no glosses. The zip is downloaded again on every page load, since the check fails each time. |
 | Some entries have no `.json` file | Those entries are skipped without an error and tried again for later verses; other glosses work. |
-| Some entry files are not valid JSON objects | Those entries are skipped with a console warning and tried again for later verses; other glosses work. `getLexiconData()` shows `### ERROR: Gloss not found` for them. |
+| Some entry files are not valid JSON objects | Those entries are skipped with a console warning and tried again for later verses; other glosses work. The popup shows `No entry for this word` for them. |
 
 Markdown (`.md`) lexicon entries are not supported: step 1 accepts only `format: json`, and step 4 reads
 only `<entryId>.json` with `JSON.parse`.
