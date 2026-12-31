@@ -15,14 +15,17 @@ import {
   extractGlossesFromRepoZip,
   fetchFromGlossesStore,
   fetchLexiconReleasedAt,
+  getMissingEntryIds,
   getOriginalLanguageStr,
   findBestLexicon,
   removeFromGlossesStore,
   removeOtherLexiconVersions,
   saveLexiconReleasedAt,
   saveToGlossesStore,
+  translate,
 } from '@utils/lexiconHelpers'
-import { getLexiconPopupData } from '@utils/lexiconPopup'
+import { getLexiconMessageKey, getLexiconPopupData } from '@utils/lexiconPopup'
+import { createTaskQueue } from '@utils/taskQueue'
 
 /**
  * Finds, downloads and caches the original-language lexicons (Greek for NT books, Hebrew for OT books)
@@ -63,6 +66,7 @@ import { getLexiconPopupData } from '@utils/lexiconPopup'
  *     origlangLexConfig: object|null,
  *   },
  *   actions: {
+ *     fetchGlossesForChapter: function(object[], string): void,
  *     fetchGlossesForStrongsNumbers: function(string[]): Promise<void>,
  *     fetchGlossesForVerse: function(object[], string): Promise<void>,
  *     getLexiconData: function(string, string|number, object=): object,
@@ -82,11 +86,17 @@ export default function useLexicon({
   const [repository, setRepository] = useState(null)
   const [lexCacheInit, setLexCacheInit] = useState(false)
   const lexiconGlossesRef = useRef(null)
+  /** entries that were looked up and are not in the lexicon, as `<lexKey>/<entry id>` */
+  const missingEntriesRef = useRef(new Set())
   const [fetchingLexicon, setFetchingLexicon] = useState(false)
   const [fetchingGlosses, setFetchingGlosses] = useState(false)
   const [greekLexConfig, setGreekLexConfig] = useState(null)
   const [hebrewLexConfig, setHebrewLexConfig] = useState(null)
   const [strongsNumbersInVerse, setStrongsNumbersInVerse] = useState(null)
+  /** strongs numbers of the chapter that the original language card shows, null if it shows only the current verse */
+  const [strongsNumbersInChapter, setStrongsNumbersInChapter] = useState(null)
+  /** gloss fetches run one at a time, since each adds to the same stored glosses */
+  const [addGlossTask] = useState(() => createTaskQueue(setFetchingGlosses))
 
   const isNT_ = isNT(bookId)
 
@@ -155,8 +165,8 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
 
   // when another lexicon repo is found (the owner, language or server changed), clear the repo and glosses so
   // useRepository reads the new repo and loadLexiconDataForRepo() loads it. TRICKY: useRepository only reads a
-  // repo while `repository` is null. strongsNumbersInVerse is kept, so the current verse's glosses are loaded
-  // from the new lexicon once it is ready.
+  // repo while `repository` is null. strongsNumbersInVerse and strongsNumbersInChapter are kept, so their glosses
+  // are loaded from the new lexicon once it is ready.
   useEffect(() => {
     const prevLexKey = prevLexKeyRef.current
     prevLexKeyRef.current = lexKey
@@ -173,6 +183,7 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     // console.log(`useLexicon: bible ${bookId} changed testament ${isNT_}`)
     setRepository(null) // clear lexicon repo so it's reloaded after testament change
     setStrongsNumbersInVerse(null)
+    setStrongsNumbersInChapter(null)
     lexiconGlossesRef.current = null
     setLexCacheInit(false)
   }, [isNT_])
@@ -203,13 +214,20 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
 
   /**
    * convert status/error message to gloss format so it can be shown in place of a gloss
-   * @param {string} message
-   * @return {{brief: string, long: string}}
+   * @param {string} message - with the technical details
+   * @param {string|number} entryId - lexicon entry id that was looked up
+   * @return {{brief: string, long: string, popup: { text: string }}} popup has the message that the user sees
    */
-  function messageToGloss(message) {
+  function messageToGloss(message, entryId) {
+    const messageKey = getLexiconMessageKey({
+      error: getOrigLangError(),
+      isLoading: !getOriginalLanguageConfig() || !repository || fetchingLexicon || !lexCacheInit || fetchingGlosses,
+      isMissing: missingEntriesRef.current.has(`${lexKey}/${entryId}`),
+    })
     return {
       brief: message,
       long: message,
+      popup: { text: translate(messageKey) },
     }
   }
 
@@ -239,10 +257,20 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     return message
   }
 
-  // getReasonForLexiconFailure() of the latest render, so getLexiconData (which keeps the same identity for
-  // the cards that hold it) reports the current error and loading state rather than the first render's
-  const getReasonForLexiconFailureRef = useRef(getReasonForLexiconFailure)
-  getReasonForLexiconFailureRef.current = getReasonForLexiconFailure
+  /**
+   * get what to show in place of a gloss that is not available
+   * @param {string} defaultMessage - message to use if lexicon is loaded and there is no error
+   * @param {string|number} entryId - lexicon entry id that was looked up
+   * @return {object} see messageToGloss
+   */
+  function getMessageGloss(defaultMessage, entryId) {
+    return messageToGloss(getReasonForLexiconFailure(defaultMessage, entryId), entryId)
+  }
+
+  // getMessageGloss() of the latest render, so getLexiconData (which keeps the same identity for the cards that
+  // hold it) reports the current error and loading state rather than the first render's
+  const getMessageGlossRef = useRef(getMessageGloss)
+  getMessageGlossRef.current = getMessageGloss
   const bookIdRef = useRef(bookId)
   bookIdRef.current = bookId
 
@@ -258,7 +286,7 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
    * @param {object} [reference] - { chapter, verse } of the word in the current book, to find the sense listed for it
    * @return {object} gloss in format `{ [lexiconId]: { [entryId]: gloss } }`, with `brief` put before the text
    *    in `long` for display (see addBriefToLongGloss), and `popup` with what the lexicon popup shows (see
-   *    getLexiconPopupData). A status or error message has no `popup`.
+   *    getLexiconPopupData). For a status or error message, `popup` has only `text`.
    */
   const getLexiconData = useCallback((lexiconId, entryId, reference = {}) => {
     let gloss = null
@@ -268,8 +296,7 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
 
       if (!gloss) { // show reason we can't find gloss
         const defaultMessage = `### ERROR: Gloss not found`
-        const message = getReasonForLexiconFailureRef.current(defaultMessage, entryId)
-        gloss = messageToGloss(message)
+        gloss = getMessageGlossRef.current(defaultMessage, entryId)
       } else {
         gloss = {
           ...addBriefToLongGloss(gloss),
@@ -279,8 +306,7 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     } else { // show error or reason glosses are not loaded
       const defaultMessage = `Not ready - glosses not yet available`
       // console.log(`useLexicon.getLexiconData - lexiconId ${lexiconId}, lexiconGlossesRef.current.length = ${lexiconGlossesRef.current?.length}`)
-      const message = getReasonForLexiconFailureRef.current(defaultMessage, entryId)
-      gloss = messageToGloss(message)
+      gloss = getMessageGlossRef.current(defaultMessage, entryId)
     }
     return { [lexiconId]: { [entryId]: gloss } }
   }, [])
@@ -316,23 +342,39 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
    * used to preload glosses for a list of strongs numbers (useful to do as verse is loaded). Starts from the
    *    glosses in the gloss cache, extracts any that are missing from the stored lexicon repo zip, and puts
    *    them in lexiconGlossesRef (and in the gloss cache if any were added). Does not download the zip:
-   *    loadLexiconDataForRepo() does that. Does nothing if a fetch is already in progress or no lexicon config
-   *    is loaded. If the lexicon changes while it works, the glosses it extracted are dropped. Errors (such as
-   *    IndexedDB failures) are logged, and fetchingGlosses is always cleared so later fetches still run.
+   *    loadLexiconDataForRepo() does that. If a fetch is already in progress, it runs after that one. Does nothing
+   *    if no lexicon config is loaded. If the lexicon changes before it finishes, the glosses it extracted are
+   *    dropped. Errors (such as IndexedDB failures) are logged, and later fetches still run.
    * @param {string[]} strongs - strongs numbers to look up
    * @return {Promise<void>}
    */
   const fetchGlossesForStrongsNumbers = useCallback(async (strongs) => {
-    if (strongs?.length && !fetchingGlosses && origlangLexConfig) {
-      // console.log(`useLexicon.fetchGlossesForStrongsNumber: extracting strongs list length ${strongs.length}`, strongs)
-      setFetchingGlosses(true)
+    if (!strongs?.length || !origlangLexConfig) {
+      return
+    }
 
-      try {
-        const fetchLexKey = getGlossesCachePath()
-        let newLexiconWords = (await fetchFromGlossesStore(fetchLexKey)) || {}
-        // console.log(`useLexicon.fetchGlossesForStrongsNumber: already extracted word length ${Object.keys(newLexiconWords).length}`, newLexiconWords)
-        const files = await getFilesFromCachedLexicon()
-        let modified = await extractGlossesFromRepoZip(lexRepoName, origlangLexConfig, strongs, newLexiconWords, files)
+    const fetchLexKey = getGlossesCachePath()
+
+    try {
+      await addGlossTask(async () => {
+        if (lexKeyRef.current !== fetchLexKey) { // the lexicon changed while this was waiting
+          return
+        }
+
+        const newLexiconWords = (await fetchFromGlossesStore(fetchLexKey)) || {}
+        const isKnownMissing = entryId => missingEntriesRef.current.has(`${fetchLexKey}/${entryId}`)
+        let modified = false
+
+        // unzipping the lexicon is slow, so only do it if there is something to look up
+        if (!getMissingEntryIds(strongs, newLexiconWords).every(isKnownMissing)) {
+          const files = await getFilesFromCachedLexicon()
+          modified = await extractGlossesFromRepoZip(lexRepoName, origlangLexConfig, strongs, newLexiconWords, files)
+
+          if (files && Object.keys(files).length) { // the lexicon could be read
+            getMissingEntryIds(strongs, newLexiconWords)
+              .forEach(entryId => missingEntriesRef.current.add(`${fetchLexKey}/${entryId}`))
+          }
+        }
 
         if (lexKeyRef.current !== fetchLexKey) {
           // console.log('useLexicon.fetchGlossesForStrongsNumbers: lexicon changed, dropping glosses for', fetchLexKey)
@@ -342,16 +384,12 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
         } else {
           lexiconGlossesRef.current = newLexiconWords
         }
-        // console.log('useLexicon.fetchGlossesForStrongsNumbers: new word list length', strongs?.length)
-      } catch (e) {
-        console.warn(`useLexicon.fetchGlossesForStrongsNumbers: exception thrown`, e)
-      } finally {
-        // TRICKY: always clear, since while fetchingGlosses is true no more glosses are loaded
-        setFetchingGlosses(false)
-      }
+      })
+    } catch (e) {
+      console.warn(`useLexicon.fetchGlossesForStrongsNumbers: exception thrown`, e)
     }
   }, [
-    fetchingGlosses,
+    addGlossTask,
     origlangLexConfig,
     fetchFromGlossesStore,
     getGlossesCachePath,
@@ -360,7 +398,6 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     lexRepoName,
     updateLexiconGlosses,
     lexiconGlossesRef,
-    setFetchingGlosses
   ])
 
   /**
@@ -378,7 +415,7 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
       return
     }
 
-    if (origlangLexConfig && verseObjects?.length && !fetchingGlosses) {
+    if (origlangLexConfig && verseObjects?.length) {
       // console.log(`useLexicon.fetchGlossesForVerse - language ${languageId}, ${verseObjects?.length} verseObjects`)
       const wordObjects = core.getWordObjects(verseObjects)
 
@@ -399,7 +436,22 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
         }
       }
     }
-  }, [origlangLexConfig, fetchingGlosses, strongsNumbersInVerse, lexiconGlossesRef, fetchGlossesForStrongsNumbers])
+  }, [origlangLexConfig, strongsNumbersInVerse, lexiconGlossesRef, fetchGlossesForStrongsNumbers])
+
+  /**
+   * called to load the lexicon data for the chapter that the original language card shows, after the current verse's.
+   *    Does nothing if languageId is not the original language of the current lexicon. Saves the chapter's strongs
+   *    numbers, and their glosses are fetched once the lexicon cache is initialized.
+   * @param {object[]|null} verseObjects - verse objects of the whole chapter, or null if it isn't shown
+   * @param {string} languageId - language of the chapter (e.g. 'el-x-koine' or 'hbo')
+   */
+  const fetchGlossesForChapter = useCallback((verseObjects, languageId) => {
+    if (!verseObjects) {
+      setStrongsNumbersInChapter(null)
+    } else if (origlangLexConfig?.origLangId === languageId) {
+      setStrongsNumbersInChapter([...new Set(core.getStrongsList(core.getWordObjects(verseObjects) || []))])
+    }
+  }, [origlangLexConfig])
 
   /**
    * read a file from the lexicon folder in the lexicon repo zip stored in IndexedDB (zip-store). Does not
@@ -566,6 +618,10 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
           }
         } catch (e) {
           console.warn(`useLexicon.loadLexiconDataForRepo: exception thrown`, e)
+
+          if (lexKeyRef.current === loadLexKey) { // otherwise the popup would say it is loading until the page is reloaded
+            setOrigLangError(`Could not load lexicon ${loadLexKey}: ${e?.message || e}`)
+          }
         }
 
         setFetchingLexicon(false)
@@ -595,6 +651,14 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
     updateGlossesForLatestVerse()
   }, [lexCacheInit, strongsNumbersInVerse])
 
+  // load the glosses for the chapter saved by fetchGlossesForChapter(). TRICKY: must come after the effect for the
+  // verse, so that the verse's glosses are fetched first
+  useEffect(() => {
+    if (lexCacheInit && strongsNumbersInChapter) {
+      fetchGlossesForStrongsNumbers(strongsNumbersInChapter)
+    }
+  }, [lexCacheInit, strongsNumbersInChapter])
+
 
   return {
     state: {
@@ -604,6 +668,7 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
       origlangLexConfig,
     },
     actions: {
+      fetchGlossesForChapter,
       fetchGlossesForStrongsNumbers,
       fetchGlossesForVerse,
       getLexiconData,

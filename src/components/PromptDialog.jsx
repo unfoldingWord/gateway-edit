@@ -13,6 +13,7 @@
  *
  * Properties:
  * @param {string} content - The main message or question displayed in the dialog body
+ * @param {boolean} isWarning - Shows the content as a warning (optional)
  * @param {string} noText - Text for the negative/cancel button (optional)
  * @param {boolean} open - Controls the visibility of the dialog
  * @param {Function} onNo - Handler called when the user clicks the negative/cancel button (optional)
@@ -29,10 +30,12 @@ import DialogTitle from '@mui/material/DialogTitle'
 import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogActions from '@mui/material/DialogActions'
+import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 
 function PromptDialog({
   content,
+  isWarning,
   noText,
   open,
   onClose,
@@ -50,9 +53,13 @@ function PromptDialog({
     >
       <DialogTitle id="form-dialog-title">{title}</DialogTitle>
       <DialogContent>
-        <DialogContentText>
-          {content}
-        </DialogContentText>
+        {isWarning ?
+          <Alert severity="warning">{content}</Alert>
+          :
+          <DialogContentText>
+            {content}
+          </DialogContentText>
+        }
       </DialogContent>
       <DialogActions>
         { onNo &&
@@ -94,6 +101,7 @@ function PromptDialog({
 
 PromptDialog.propTypes = {
   content: PropTypes.string.isRequired,
+  isWarning: PropTypes.bool,
   noText: PropTypes.string,
   open: PropTypes.bool.isRequired,
   onNo: PropTypes.func,

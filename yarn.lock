@@ -11939,10 +11939,10 @@ schema-utils@^3.0.0:
     ajv "^6.12.5"
     ajv-keywords "^3.5.2"
 
-scripture-resources-rcl@6.6.4:
-  version "6.6.4"
-  resolved "https://registry.yarnpkg.com/scripture-resources-rcl/-/scripture-resources-rcl-6.6.4.tgz#5e8959a22f81e6421122301b3433ff7319691baa"
-  integrity sha512-97KLVoj/oLzrzaSCbx/ps9bA6n/FOrKd7nAbBy5102Bt/F9TdmPhC3u7AVuUWOiioQ5YIbG0L7J1DNM1HT76dA==
+scripture-resources-rcl@6.6.5:
+  version "6.6.5"
+  resolved "https://registry.yarnpkg.com/scripture-resources-rcl/-/scripture-resources-rcl-6.6.5.tgz#eda134a6ab78a601361599252a0cb1b0248fc2eb"
+  integrity sha512-VaRebzsD+4BLxBpA13i2f8eEUdIADMYiS5f6TJYB27JdmAEfT+i6pW/2iJ8dSKFeY0dkJhARUGGNjB6UHGuxGw==
   dependencies:
     bible-reference-range "^1.1.0"
     deep-freeze "^0.0.1"
@@ -12149,10 +12149,10 @@ simple-swizzle@^0.2.2:
   dependencies:
     is-arrayish "^0.3.1"
 
-single-scripture-rcl@3.5.12:
-  version "3.5.12"
-  resolved "https://registry.yarnpkg.com/single-scripture-rcl/-/single-scripture-rcl-3.5.12.tgz#5f1d153f12dd4d3b74e885309c3b26391ec60d51"
-  integrity sha512-yW/NnruQIzs7hRdEcWSofgzHcYGWz3kLc7TEv+nmMl1iKpShWq5xtUdaSNB9528YlE77FuAl9qqzlBINVTdm4A==
+single-scripture-rcl@3.5.14:
+  version "3.5.14"
+  resolved "https://registry.yarnpkg.com/single-scripture-rcl/-/single-scripture-rcl-3.5.14.tgz#7544948467b79bd8d4220c4085d0b21af0996eff"
+  integrity sha512-mNtpGKo1QKuAL0R1QgIXVCWlGVDSxikgm/KIKgfNN7v5R0q0aZv4FtKtWHzp3uvz4xTnJR5RbJgX7dkPqrwz6Q==
   dependencies:
     "@react-hookz/deep-equal" "^1.0.4"
     "@types/react" "^17.0.0"

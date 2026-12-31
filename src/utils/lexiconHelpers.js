@@ -395,6 +395,17 @@ export function addBriefToLongGloss(gloss) {
 }
 
 /**
+ * gets the entries that the lexicon doesn't have, after extractGlossesFromRepoZip() has looked for them
+ * @param {string[]} strongs - strongs numbers that were looked up; Hebrew ones can have several parts
+ * @param {object} lexiconGlosses - glosses keyed by lexicon entry id
+ * @return {string[]} lexicon entry ids
+ */
+export function getMissingEntryIds(strongs, lexiconGlosses) {
+  const entryIds = (strongs || []).flatMap(strong => getStrongsParts(strong)).map(lexiconEntryIdFromStrongs)
+  return [...new Set(entryIds)].filter(entryId => entryId && !lexiconGlosses[entryId]).map(String)
+}
+
+/**
  * lookup key in translations, if not found returns key
  * @param key
  * @return {*}

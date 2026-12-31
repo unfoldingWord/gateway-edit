@@ -110,3 +110,23 @@ export function getLexiconPopupData(entry, reference) {
     source: removeVersion(shownWord.source),
   }
 }
+
+/**
+ * gets the message for the lexicon popup when there is no entry to show for a word
+ * @param {object} status
+ * @param {string|null} status.error - why the lexicon couldn't be found or downloaded
+ * @param {boolean} status.isLoading - the lexicon, or the entries of the verse, are not loaded yet
+ * @param {boolean} status.isMissing - the word was looked up, and the lexicon doesn't have it
+ * @return {string} key in translation.json
+ */
+export function getLexiconMessageKey({ error, isLoading, isMissing }) {
+  if (error) {
+    return 'lexicon_popup.load_failed'
+  }
+
+  if (isLoading) {
+    return 'lexicon_popup.loading'
+  }
+  // entries are only loaded for the current verse, so a word of another verse may not have been looked up
+  return isMissing ? 'lexicon_popup.no_entry' : 'lexicon_popup.not_loaded'
+}

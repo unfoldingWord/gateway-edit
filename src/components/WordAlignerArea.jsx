@@ -72,6 +72,8 @@ import {
   EnhancedWordAligner,
   TrainingState,
 } from 'enhanced-word-aligner-rcl'
+// TRICKY - importing from direct path gets around exported css styles which crash nextjs
+import { getWordParts } from 'tc-ui-toolkit/lib/ScripturePane/helpers/lexiconHelpers'
 import { LexiconPopupContent, hasLexiconPopupData } from 'scripture-resources-rcl'
 import { Label } from 'react-bootstrap';
 import isEqual from 'deep-equal';
@@ -286,15 +288,18 @@ function WordAlignerArea({
 
   function showPopover(PopoverTitle, wordDetails, positionCoord, rawData) {
     const { token, lexiconData } = rawData || {}
-    // wordDetails is the aligner's own lexicon display; it is used for messages, such as that the entry isn't loaded
-    const wordDetails_ = token && hasLexiconPopupData(lexiconData)
+    const hasPopupData = !!token && hasLexiconPopupData(lexiconData)
+    // wordDetails is the aligner's own lexicon display, for a word that has no entry to look up
+    const wordDetails_ = hasPopupData
       ? <LexiconPopupContent wordObject={token} lexiconData={lexiconData} translate={translate} />
       : wordDetails
+    // LexiconPopupContent shows each part of the word, so the title is only needed for a word with several parts
+    const title_ = hasPopupData && getWordParts(token.text).length < 2 ? '' : PopoverTitle
 
     setState(prevState => ({
       ...prevState,
       lexiconData: {
-        PopoverTitle,
+        PopoverTitle: title_,
         wordDetails: wordDetails_,
         positionCoord,
         rawData,

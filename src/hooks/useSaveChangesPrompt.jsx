@@ -59,12 +59,15 @@ export default function useSaveChangesPrompt() {
     }
   })
 
+  // the cards drop the edits themselves when the reference changes
+  const discardUnsavedChanges = () => setUnsavedResources([])
+
   const checkUnsavedChanges = () => new Promise((resolve) => {
     if (savedChanges) {
       resolve(true)
     } else {
       if (window.confirm(promptText)) {
-        setUnsavedResources([])
+        discardUnsavedChanges()
         resolve(true)
       } else {
         resolve(false)
@@ -92,6 +95,7 @@ export default function useSaveChangesPrompt() {
     savedChanges,
     setSavedChanges,
     checkUnsavedChanges,
+    discardUnsavedChanges,
     showSaveChangesPrompt,
   }
 }

@@ -37,11 +37,12 @@ The first version has what is listed here. Set phrases, synonyms, antonyms, vers
 
 ## Steps
 1. **Data (gateway-edit) - done:** `getLexiconPopupData()` in `src/utils/lexiconPopup.js`, a helper that turns a lexicon entry and verse into what the popup shows, looking in `otherEntries` too. Entries with no senses keep using the `long` text. No new download is needed.
-2. **One component (scripture-resources-rcl) - done:** build `LexiconPopupContent` there and use it on the scripture cards, replacing the tc-ui-toolkit version (still used for messages, until step 5, and by apps that don't give popup data). Keep multi-part Hebrew words, main part first.
+2. **One component (scripture-resources-rcl) - done:** build `LexiconPopupContent` there and use it on the scripture cards, replacing the tc-ui-toolkit version (still used by apps that don't give popup data). Keep multi-part Hebrew words, main part first.
 3. **Quote selector and aligner (gateway-edit) - done:** use the same component. The aligner passes the word and its lexicon data to `showPopover` in `WordAlignerArea.jsx`, so word-aligner-rcl didn't need to change.
-4. **Style (box, delay, height and scrolling are done; fonts are not):** the white box with border and shadow that the quote selector and warnings use, the same half-second delay, and a maximum height that fits the screen (already done in the quote selector). Hebrew in Ezra, Greek in Noto Sans.
-5. **Messages:** a plain "Loading lexicon…" or "No entry for this word", kept separate from definitions.
-6. **Localization:** all new text goes in `translation.json`. Show definitions as plain text, not HTML; the current English lexicons contain no HTML tags.
+4. **Style - done, except to check the fonts in the app:** the white box with border and shadow that the quote selector and warnings use, the same half-second delay, and a maximum height that fits the screen (already done in the quote selector). Hebrew in Ezra, Greek in Noto Sans.
+5. **Messages (gateway-edit) - done:** a plain "Loading lexicon…", "No entry for this word", "The lexicon could not be loaded" or "Go to this word's verse to load its entry" in place of the definition.
+6. **Localization - done:** all new text goes in `translation.json`. Show definitions as plain text, not HTML; the current English lexicons contain no HTML tags.
+7. **Second phase: click to keep the popup open (scripture-resources-rcl) - done:** on the scripture cards, a click on a word keeps its popup open, with a close button. Another click on the word, Escape, a click outside or changing verse closes it, and meanwhile hovering other words doesn't open theirs. Not in the quote selector, where a click selects the word; the aligner's popup already stays open.
 
 ## Verification
 - Unit tests: one, several and no matching senses; no senses; a match in `otherEntries`; long entries and comments; multi-part Hebrew words; missing entry; loading; every new key in `translation.json`.
@@ -51,5 +52,5 @@ The first version has what is listed here. Set phrases, synonyms, antonyms, vers
 - The sense for this verse matters most, so it is shown first.
 - Start small: part of speech, topic, the sense for this verse, and a short list of the other senses.
 - No English glosses for Hebrew synonyms, since synonyms aren't in the first version.
-- Clicking to keep the popup open is left for a second phase.
+- Clicking to keep the popup open was left for a second phase (step 7).
 - The highlighted sense is labeled "Listed for this verse", since it is the dictionary's view. If the verse is listed for no sense, or for several, nothing is highlighted.

@@ -9,6 +9,7 @@ import {
   fetchFromGlossesStore,
   fetchLexiconReleasedAt,
   getLexiconData,
+  getMissingEntryIds,
   getOriginalLanguageStr,
   removeOtherLexiconVersions,
   saveLexiconReleasedAt,
@@ -211,5 +212,19 @@ describe('lexiconHelpers.removeOtherLexiconVersions', () => {
     expect(await fetchFromGlossesStore(`${path}/v0.3.1`)).toEqual({ 1: {} })
     expect(await fetchLexiconReleasedAt(`${path}/v0.3.1`)).toEqual('date')
     expect(await fetchFromGlossesStore(otherRepo)).toEqual({ 1: {} })
+  })
+})
+
+describe('getMissingEntryIds', () => {
+  it('gets the entries that were not found, for each part of a Hebrew word', () => {
+    expect(getMissingEntryIds(['b:H7225', 'H1254a', 'H9999', 'c:H9999'], { 7225: {}, 1254: {} })).toEqual(['9999'])
+  })
+
+  it('leaves out the last digit of a Greek number', () => {
+    expect(getMissingEntryIds(['G39720', 'G14010'], { 3972: {} })).toEqual(['1401'])
+  })
+
+  it('is empty without strongs numbers', () => {
+    expect(getMissingEntryIds(undefined, {})).toEqual([])
   })
 })

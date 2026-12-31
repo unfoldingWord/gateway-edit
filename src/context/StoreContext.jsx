@@ -170,6 +170,7 @@ export default function StoreContextProvider(props) {
     savedChanges,
     setSavedChanges,
     checkUnsavedChanges,
+    discardUnsavedChanges,
     showSaveChangesPrompt,
   } = useSaveChangesPrompt()
 
@@ -241,6 +242,7 @@ export default function StoreContextProvider(props) {
     },
     actions: {
       checkUnsavedChanges,
+      discardUnsavedChanges,
       logout,
       onReferenceChange,
       setAppRef,

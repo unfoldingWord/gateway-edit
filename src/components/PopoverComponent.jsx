@@ -1,19 +1,21 @@
 
 import React, { useCallback } from 'react';
 import PropTypes from 'prop-types';
-import { makeStyles } from '@material-ui/core/styles'
 import Popover from '@mui/material/Popover';
 import Divider from '@mui/material/Divider';
 import { IconButton } from '@mui/material'
 import { CgClose } from 'react-icons/cg'
 import useWindowEvent from '../hooks/useWindowEvent';
 
-const useStyles = makeStyles(() => ({
-  popover: {
-    padding: '0.75em',
-    maxWidth: '460px', // as the lexicon popup on the scripture cards
-  }
-}))
+const PAPER_PROPS = {
+  sx: {
+    // TRICKY - the doubled class makes these win over the default styles, whichever order the style sheets load in
+    '&&': {
+      padding: '0.75em',
+      maxWidth: '460px', // as the lexicon popup on the scripture cards
+    },
+  },
+}
 
 const PopoverComponent = ({
   popoverVisibility,
@@ -22,7 +24,6 @@ const PopoverComponent = ({
   positionCoord,
   onClosePopover,
 }) => {
-  const classes = useStyles();
   const onEscapeKeyPressed = useCallback((e) => {
     if (e.key === 'Escape' || e.keyCode === 27) {
       onClosePopover();
@@ -34,16 +35,15 @@ const PopoverComponent = ({
   return (
     <div>
       <Popover
-        classes={{paper: classes.popover}}
+        PaperProps={PAPER_PROPS}
         open={popoverVisibility}
         anchorEl={positionCoord}
         anchorOrigin={{ horizontal: 'left', vertical: 'bottom' }}
         transformOrigin={{ horizontal: 'left', vertical: 'top' }}
         onClose={onClosePopover}
       >
-        <div style={{
-          display: 'flex', alignItems:'top', padding: 0,
-        }}>
+        {/* without a title, the close button is beside the first line of the text */}
+        <div style={title ? { display: 'flex', alignItems: 'top', padding: 0 } : { float: 'right' }}>
           <span style={{
             fontSize: '1.2em', fontWeight: 'bold', marginBottom: 10, marginTop: 0, paddingTop: 0,
           }}>
@@ -64,7 +64,7 @@ const PopoverComponent = ({
             <CgClose id='lexicon-close-icon' color='black' />
           </IconButton>
         </div>
-        <Divider />
+        {title && <Divider />}
         <span style={{ padding: '10px 0 15px 0' }}>
           {bodyText}
         </span>
