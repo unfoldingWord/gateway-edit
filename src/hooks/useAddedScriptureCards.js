@@ -9,9 +9,11 @@ import {
   findDuplicateCard,
   getAddedCardId,
   getCardStorageKeys,
+  getResearchCardStorageKeys,
   parseOriginalRepoUrl,
   removeCard,
   removeFromLayouts,
+  RESEARCH_CARD_ID,
   updatePositions,
 } from '@utils/addedScriptureCards'
 
@@ -19,7 +21,8 @@ const ORIGINAL_CARD_NUM = 1
 const ORIGINAL_CARD_ID = `scripture_card_${ORIGINAL_CARD_NUM}`
 
 /**
- * Manages the read-only scripture cards that the user added: the list, and their place in the workspace layout.
+ * Manages the cards that the user added, which are read-only scripture cards and the Research card: the list, and their
+ * place in the workspace layout.
  */
 export default function useAddedScriptureCards() {
   const {
@@ -34,9 +37,10 @@ export default function useAddedScriptureCards() {
   } = useContext(StoreContext)
   const [addedCards, setAddedCards] = useUserLocalStorage('addedScriptureCards', EMPTY_ADDED_CARDS)
   const [positions, setPositions] = useUserLocalStorage('addedScriptureCardPositions', {})
+  const [hasResearchCard, setHasResearchCard] = useUserLocalStorage('hasResearchCard', false)
   const [newCardId, setNewCardId] = useState(null) // to scroll to it
   const cards = addedCards?.cards || []
-  const cardIds = cards.map(getAddedCardId)
+  const cardIds = [...cards.map(getAddedCardId), ...(hasResearchCard ? [RESEARCH_CARD_ID] : [])]
 
   useEffect(() => {
     if (newCardId) {
@@ -55,16 +59,32 @@ export default function useAddedScriptureCards() {
     setNewCardId(getAddedCardId(card))
   }
 
+  /** clears the place and settings of a card that is being removed */
+  function forgetCard(cardId, storageKeys) {
+    const { [cardId]: _removed, ...otherPositions } = positions
+    setPositions(otherPositions)
+    setCurrentLayout(removeFromLayouts(currentLayout, [cardId]))
+    storageKeys.forEach(key => localStorage.removeItem(getUserKey(loggedInUser, key)))
+  }
+
   function removeScriptureCard(cardId) {
     const card = cards.find(item => getAddedCardId(item) === cardId)
 
     if (card) {
-      const { [cardId]: _removed, ...otherPositions } = positions
       setAddedCards(removeCard(addedCards, cardId))
-      setPositions(otherPositions)
-      setCurrentLayout(removeFromLayouts(currentLayout, [cardId]))
-      getCardStorageKeys(card).forEach(key => localStorage.removeItem(getUserKey(loggedInUser, key)))
+      forgetCard(cardId, getCardStorageKeys(card))
     }
+  }
+
+  /** adds the Research card if there is none, and scrolls to it */
+  function showResearchCard() {
+    setHasResearchCard(true)
+    setNewCardId(RESEARCH_CARD_ID)
+  }
+
+  function removeResearchCard() {
+    setHasResearchCard(false)
+    forgetCard(RESEARCH_CARD_ID, getResearchCardStorageKeys())
   }
 
   /** the id of a card that already shows the scripture, or null */
@@ -106,8 +126,11 @@ export default function useAddedScriptureCards() {
     cards,
     findDuplicate,
     getLayout,
+    hasResearchCard,
     onLayoutChange,
+    removeResearchCard,
     removeScriptureCard,
     restoreLayout,
+    showResearchCard,
   }
 }

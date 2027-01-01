@@ -379,5 +379,21 @@
   "remove_scripture.title"          : "Remove card",
   "remove_scripture.confirm"        : "Remove \"{{title}}\" from your workspace? You can add it again later.",
   "remove_scripture.cancel"         : "Cancel",
-  "remove_scripture.remove"         : "Remove"
+  "remove_scripture.remove"         : "Remove",
+  "research.add"                    : "Add Research Card",
+  "research.title"                  : "Research",
+  "research.chapter_view"           : "Show chapter summary",
+  "research.source"                 : "From {{repo}}",
+  "research.source_english"         : "In English, from {{repo}}",
+  "research.loading"                : "Loading research",
+  "research.missing_verse"          : "There is no research for this verse.",
+  "research.missing_chapter"        : "There is no research for this chapter.",
+  "research.show_english"           : "Show in English",
+  "research.error"                  : "The research could not be loaded. Check your internet connection, then try again.",
+  "research.retry"                  : "Retry",
+  "research.back"                   : "Back",
+  "research.close"                  : "Close",
+  "research.image"                  : "Image",
+  "research.missing_page"           : "This page was not found.",
+  "research.new_tab"                : "Open in new tab"
 }

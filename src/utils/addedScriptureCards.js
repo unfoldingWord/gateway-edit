@@ -1,5 +1,6 @@
 /**
- * Read-only scripture cards that the user added to the workspace (plans/add-scripture-card.md).
+ * Read-only scripture cards that the user added to the workspace (plans/add-scripture-card.md), and the places of all
+ * added cards in its layout, including the Research card (plans/add-research-card.md).
  *
  * The saved list is `{ cards, nextCardNum }`. Each card has its cardNum and the scripture settings returned by
  * getScriptureFromUrl (title, server, owner, languageId, resourceId, ref and resourceLink).
@@ -24,6 +25,11 @@ const CARD_STORAGE_KEYS = [
   'scripturePaneFontSize_',
   'scripturePaneChapterView_',
 ]
+
+export const RESEARCH_CARD_ID = 'resource_card_research'
+
+/** what ResearchCard saves: its view and font size */
+export const getResearchCardStorageKeys = () => [`chapterView_${RESEARCH_CARD_ID}`, `fontSize_${RESEARCH_CARD_ID}`]
 
 export const EMPTY_ADDED_CARDS = { cards: [], nextCardNum: FIRST_CARD_NUM }
 

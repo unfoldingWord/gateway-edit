@@ -34,6 +34,8 @@ import {
 import { DraggableCard, useResourceClickListener } from 'translation-helps-rcl'
 import AddScriptureCardDialog from '@components/AddScriptureCardDialog'
 import PromptDialog from '@components/PromptDialog'
+import ResearchCard from '@components/ResearchCard'
+import ResearchLinkCard from '@components/ResearchLinkCard'
 import ResourceCard from '@components/ResourceCard'
 import {
   delay,
@@ -66,9 +68,15 @@ import useAddedScriptureCards from '@hooks/useAddedScriptureCards'
 import useLexicon from '@hooks/useLexicon'
 import useGlQuoteHistory from '@hooks/useGlQuoteHistory'
 import useGoToVersePrompt from '@hooks/useGoToVersePrompt'
+import useResearchLinks from '@hooks/useResearchLinks'
 import useWindowDimensions from '@hooks/useWindowDimensions'
 import { translate } from '@utils/lexiconHelpers'
-import { getAddedCardId, getDefaultLayoutRows, isCardOnDefaultBranch } from '@utils/addedScriptureCards'
+import {
+  getAddedCardId,
+  getDefaultLayoutRows,
+  isCardOnDefaultBranch,
+  RESEARCH_CARD_ID,
+} from '@utils/addedScriptureCards'
 import { getBuildId } from '@utils/build'
 import { joinVerseObjects } from '@utils/origQuoteHelpers'
 import {getMonitor} from "@utils/monitor";
@@ -161,6 +169,7 @@ function WorkspaceContainer() {
       greekRepoUrl,
       hebrewRepoUrl,
       isAddScriptureCardOpen,
+      isResearchCardRequested,
       languageId,
       loggedInUser,
       mainScreenRef,
@@ -186,6 +195,7 @@ function WorkspaceContainer() {
       setGreekRepoUrl,
       setHebrewRepoUrl,
       setIsAddScriptureCardOpen,
+      setIsResearchCardRequested,
       setIsWorkspaceOpen,
       setLastError,
       setObsSupport,
@@ -206,10 +216,14 @@ function WorkspaceContainer() {
     cards: addedScriptureCards,
     findDuplicate,
     getLayout,
+    hasResearchCard,
     onLayoutChange,
+    removeResearchCard,
     removeScriptureCard,
     restoreLayout,
+    showResearchCard,
   } = useAddedScriptureCards()
+  const researchLinks = useResearchLinks()
   const [cardToRemove, setCardToRemove] = useState(null) // { id, title } of an added card, to confirm
 
   useEffect(() => {
@@ -989,6 +1003,22 @@ function WorkspaceContainer() {
       server: card.server,
       onRemoveCard: (id, title) => setCardToRemove({ id, title }),
     })),
+    ...(hasResearchCard ? [{
+      title: translate('research.title'),
+      type: 'research_card',
+      id: RESEARCH_CARD_ID,
+      layoutKey: RESEARCH_CARD_ID,
+      bookId,
+      chapter,
+      classes,
+      languageId,
+      onOpenLink: researchLinks.openLink,
+      onRemoveCard: (id, title) => setCardToRemove({ id, title }),
+      owner,
+      translate,
+      useUserLocalStorage,
+      verse,
+    }] : []),
   ]
 
   const {
@@ -996,7 +1026,19 @@ function WorkspaceContainer() {
   } = useMinimizedCardsState({
     cards, setCurrentLayout: restoreLayout, currentLayout, useUserLocalStorage,
   })
-  const visibleAddedCount = visibleCards.filter(({ readOnly }) => readOnly).length
+
+  useEffect(() => { // the user chose Add Research Card in the menu
+    if (isResearchCardRequested && workspaceReady) {
+      setIsResearchCardRequested(false)
+
+      if (minimizedCards.some(({ id }) => id === RESEARCH_CARD_ID)) {
+        maximizeCard(RESEARCH_CARD_ID)
+      }
+      showResearchCard()
+    }
+  }, [isResearchCardRequested, workspaceReady])
+
+  const visibleAddedCount = visibleCards.filter(({ readOnly, type }) => readOnly || type === 'research_card').length
   const addedCardRows = getDefaultLayoutRows(visibleAddedCount)
 
   const isNewTestament = isNT(bookId)
@@ -1270,12 +1312,16 @@ useEffect(() => {
           }}
         >
           {
-            _.map(visibleCards, (cardProps, i) =>
-              cardProps.type === 'scripture_card' ?
-                <ScriptureCard key={cardProps.layoutKey || cardProps.title} {...cardProps} />
-                :
-                <ResourceCard key={cardProps.title} {...cardProps} />,
-            )
+            _.map(visibleCards, (cardProps) => {
+              if (cardProps.type === 'scripture_card') {
+                return <ScriptureCard key={cardProps.layoutKey || cardProps.title} {...cardProps} />
+              }
+
+              if (cardProps.type === 'research_card') {
+                return <ResearchCard key={cardProps.layoutKey} {...cardProps} />
+              }
+              return <ResourceCard key={cardProps.title} {...cardProps} />
+            })
           }
         </Workspace>
         <AddScriptureCardDialog
@@ -1288,6 +1334,18 @@ useEffect(() => {
           reference={{ bookId, chapter, verse }}
           translate={translate}
         />
+        {/* outside the Workspace, so that dragging it doesn't drag the card that it was opened from */}
+        {researchLinks.link && (
+          <ResearchLinkCard
+            canGoBack={researchLinks.canGoBack}
+            link={researchLinks.link}
+            onBack={researchLinks.goBack}
+            onClose={researchLinks.close}
+            onOpenLink={researchLinks.openLink}
+            translate={translate}
+            useUserLocalStorage={useUserLocalStorage}
+          />
+        )}
         {goToVersePromptProps && <PromptDialog {...goToVersePromptProps} />}
         {cardToRemove && (
           <PromptDialog
@@ -1299,7 +1357,12 @@ useEffect(() => {
             onClose={() => setCardToRemove(null)}
             onNo={() => setCardToRemove(null)}
             onYes={() => {
-              removeScriptureCard(cardToRemove.id)
+              if (cardToRemove.id === RESEARCH_CARD_ID) {
+                removeResearchCard()
+                researchLinks.close()
+              } else {
+                removeScriptureCard(cardToRemove.id)
+              }
               setCardToRemove(null)
             }}
             translate={translate}
