@@ -58,6 +58,8 @@ import { createTaskQueue } from '@utils/taskQueue'
  * @param {string} props.server - DCS server URL
  * @param {string} [props.owner] - DCS organization to look for the lexicon in first (the app's current owner);
  *    test_org when not given
+ * @param {function} [props.onOpenArticle] - (path) => opens a background article that a sense links to, such as
+ *    `articles/realia-6.6.md` in the research repo. The latest one given is used.
  * @return {{
  *   state: {
  *     repository: object|null,
@@ -79,7 +81,8 @@ export default function useLexicon({
   bookId,
   languageId,
   server,
-  owner
+  owner,
+  onOpenArticle,
 }) {
   const [greekError, setGreekError] = useState(null)
   const [hebrewError, setHebrewError] = useState(null)
@@ -273,6 +276,8 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
   getMessageGlossRef.current = getMessageGloss
   const bookIdRef = useRef(bookId)
   bookIdRef.current = bookId
+  const onOpenArticleRef = useRef(onOpenArticle)
+  onOpenArticleRef.current = onOpenArticle
 
   /**
    * external function to get a gloss from the glosses loaded so far (lexiconGlossesRef). Does not fetch - if
@@ -286,7 +291,7 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
    * @param {object} [reference] - { chapter, verse } of the word in the current book, to find the sense listed for it
    * @return {object} gloss in format `{ [lexiconId]: { [entryId]: gloss } }`, with `brief` put before the text
    *    in `long` for display (see addBriefToLongGloss), and `popup` with what the lexicon popup shows (see
-   *    getLexiconPopupData). For a status or error message, `popup` has only `text`.
+   *    getLexiconPopupData) and `onOpenArticle(path)`, if it was given to the hook. For a status or error message, `popup` has only `text`.
    */
   const getLexiconData = useCallback((lexiconId, entryId, reference = {}) => {
     let gloss = null
@@ -300,7 +305,10 @@ const origlangLexConfig = useMemo(() => getOriginalLanguageConfig(), [greekLexCo
       } else {
         gloss = {
           ...addBriefToLongGloss(gloss),
-          popup: getLexiconPopupData(gloss, { bookId: bookIdRef.current, ...reference }),
+          popup: {
+            ...getLexiconPopupData(gloss, { bookId: bookIdRef.current, ...reference }),
+            onOpenArticle: onOpenArticleRef.current && (path => onOpenArticleRef.current(path)),
+          },
         }
       }
     } else { // show error or reason glosses are not loaded

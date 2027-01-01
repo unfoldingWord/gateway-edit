@@ -11,6 +11,20 @@ const joinText = values => [...new Set(toArray(values))].join(', ')
 /** 'UBS Dictionary of Biblical Hebrew v0.9.4' => 'UBS Dictionary of Biblical Hebrew' */
 const removeVersion = source => source?.replace(/\s+v\d[\d.]*$/, '') || ''
 
+/**
+ * gets the background articles that a sense links to
+ * @param {string[]|undefined} links - such as ['realia:6.6'] in Greek, or ['Flora:5.1.5'] in Hebrew. Links to other works,
+ *    such as 'SAHD@http://…', are left out.
+ * @return {string[]} paths in the research repo, such as ['articles/realia-6.6.md']
+ */
+export function getArticlePaths(links) {
+  const paths = toArray(links).map(link => {
+    const [, work, number] = String(link).match(/^(fauna|flora|realia):(\d+(?:\.\d+)*)$/i) || []
+    return work && `articles/${work.toLowerCase()}-${number}.md`
+  })
+  return [...new Set(paths.filter(Boolean))]
+}
+
 /** definition of a basic entry, or '' if it only repeats the short gloss ('nativity, birth' and 'nativity, birth.') */
 const getBasicText = ({ brief, long }) => (long?.replace(/\.$/, '') === brief?.replace(/\.$/, '') ? '' : long || '')
 
@@ -56,13 +70,14 @@ export function parseRowReference(reference) {
  *   partOfSpeech: string,
  *   brief: string,
  *   text: string,
- *   verseSense: null|{ glosses: string, topic: string, definition: string },
+ *   verseSense: null|{ glosses: string, topic: string, definition: string, comment: string, articles: string[] },
  *   otherSenses: { glosses: string, topic: string, lemma: string }[],
  *   hiddenSensesCount: number,
  *   source: string,
  * }} null if there is no entry. Text that the entry doesn't have is ''.
  *   - text: the definition of a basic entry, which has no senses; '' if it only repeats brief
- *   - verseSense: null if the verse is not listed for any sense, or is listed for several
+ *   - verseSense: null if the verse is not listed for any sense, or is listed for several. articles has the paths of its
+ *     background articles in the research repo
  *   - otherSenses: at most MAX_OTHER_SENSES; lemma is '' unless the sense is of another word than the details
  *   - hiddenSensesCount: how many more senses there are
  */
@@ -101,6 +116,8 @@ export function getLexiconPopupData(entry, reference) {
     verseSense: verseSense && {
       ...getSense(verseSense),
       definition: joinText(verseSense.sense.glosses) ? verseSense.sense.definition || '' : '', // not shown twice
+      comment: toArray(verseSense.sense.comments).join('\n').trim(),
+      articles: getArticlePaths(verseSense.sense.links),
     },
     otherSenses: otherSenses.slice(0, MAX_OTHER_SENSES).map(item => ({
       ...getSense(item),

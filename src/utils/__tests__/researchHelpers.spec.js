@@ -82,11 +82,18 @@ describe('findResearchRepo', () => {
     expect(requested()).toEqual([ORG, SPANISH, ENGLISH])
   })
 
-  it('remembers the replies, including not found', async () => {
+  it('remembers the repos it found, but not those it did not', async () => {
+    replies = { [SPANISH]: repoReply() }
+    await findResearchRepo('es-419_gl', 'es-419')
+    await findResearchRepo('es-419_gl', 'es-419')
+    expect(requested()).toEqual([ORG, SPANISH, ORG])
+  })
+
+  it('finds a repo that is published while the app is open', async () => {
     replies = { [ENGLISH]: repoReply() }
-    await findResearchRepo('es-419_gl', 'es-419')
-    await findResearchRepo('es-419_gl', 'es-419')
-    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(await findResearchRepo('test_org', 'es-419')).toMatchObject({ languageId: 'en' })
+    replies[SPANISH] = repoReply()
+    expect(await findResearchRepo('test_org', 'es-419')).toMatchObject({ owner: 'unfoldingWord', languageId: 'es-419' })
   })
 
   it.each([

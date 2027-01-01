@@ -60,9 +60,9 @@ const chapter = words('G00010', 'G00020', 'G00030', 'G00030', 'G00990') // 99 is
 let lexicon
 
 // asks for the glosses as WorkspaceContainer does
-function Harness({ verse, chapterShown }) {
+function Harness({ verse, chapterShown, onOpenArticle }) {
   lexicon = useLexicon({
-    bookId: 'tit', languageId: 'en', server: 'https://dcs', owner: 'org',
+    bookId: 'tit', languageId: 'en', server: 'https://dcs', owner: 'org', onOpenArticle,
   })
   const { state: { origlangLexConfig }, actions } = lexicon
 
@@ -106,6 +106,20 @@ describe('useLexicon', () => {
     await waitFor(() => expect(getPopup(99).text).toEqual('No entry for this word'))
     expect(getLookedUp()).toEqual([['G00010', 'G00020'], ['G00010', 'G00020', 'G00030', 'G00990']])
     expect(lexicon.actions.getLexiconData('ugl', 3).ugl[3].brief).toEqual('gloss 3')
+  })
+
+  it('opens articles with the latest function it was given', async () => {
+    const [first, latest] = [jest.fn(), jest.fn()]
+    const withOpen = onOpenArticle => React.createElement(Harness, { verse: verse1, chapterShown: null, onOpenArticle })
+    const { rerender } = render(withOpen(first))
+    await waitFor(() => expect(getPopup(1).brief).toEqual('gloss 1'))
+    const { onOpenArticle } = getPopup(1)
+    rerender(withOpen(latest))
+    onOpenArticle('articles/realia-6.6.md')
+    expect(first).not.toHaveBeenCalled()
+    expect(latest).toHaveBeenCalledWith('articles/realia-6.6.md')
+    rerender(withOpen(undefined))
+    expect(getPopup(1).onOpenArticle).toBeUndefined()
   })
 
   it('does not lose a verse asked for while the chapter loads, or unzip the lexicon again for known words', async () => {
