@@ -16,7 +16,8 @@ const DEFAULT_REF = 'master'
  * @typedef {{ owner: string, repo: string, languageId: string, ref: string }} ResearchRepo
  */
 
-// replies to earlier requests, by url. Failed requests are not kept, so they are tried again next time.
+// replies to earlier requests, by url. Failed requests and missing files or repos are not kept, so they are tried again
+// next time. Otherwise a repo that is published while the app is open would not be found until the page is reloaded.
 const cache = new Map()
 
 export function clearResearchCache() {
@@ -42,6 +43,7 @@ export function fetchCached(url, readResponse) {
       const response = await fetch(url, { signal: controller.signal })
 
       if (response.status === NOT_FOUND) {
+        cache.delete(url)
         return null
       }
 
