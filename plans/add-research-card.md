@@ -1,5 +1,7 @@
 # Plan: Add a Research card
 
+**Status:** all steps are built. What is left to check is under "Verification", and later ideas are under "Not done".
+
 ## What the user sees
 - **Add:** "Add Research Card" in the left hamburger menu, below "Add Scripture Card". There is one Research card; if it is already open, the item scrolls to it, and if it is hidden, it restores it.
 - **Read:** the card follows the current book, chapter and verse, and shows the research as formatted text. It is read-only.
@@ -50,22 +52,25 @@ images/WEB-0055_barleyhead.jpg   at most 640 pixels
 - The files are built by `plans/build_research_cards.py` in the ubs-open-license repo. Fix content there, not by hand.
 
 ## Steps
-1. **Data:** copy a few files from `en_resources` into a test fixture: Ruth 2:7, its chapter file, one article and one route.
-2. **Finding the repo:** `src/utils/researchRepo.js` builds the list above without duplicates (for `unfoldingWord` and `en` it is one repo), and checks each with `/api/v1/repos/<owner>/<repo>`. It uses the repo's default branch, and remembers the answer until the organization or language changes. The server, `unfoldingWord`, `en` and `_resources` go in `src/common/constants.js`.
+1. **Data:** copy a few files from `en_resources` into a test fixture: Ruth 2:7, its chapter file, one article and one route. *(Built with the Ruth 2:7 and chapter files only; the tests didn't need the others.)*
+2. **Finding the repo:** `src/utils/researchRepo.js` builds the list above without duplicates (for `unfoldingWord` and `en` it is one repo), and checks each with `/api/v1/repos/<owner>/<repo>`. It uses the repo's default branch, and remembers the answers until the page is reloaded. Failed requests are not remembered. The server, `unfoldingWord`, `en` and `_resources` go in `src/common/constants.js`.
 3. **Paths:** `src/utils/researchHelpers.js` builds the address of a verse or chapter file in the chosen repo, and turns a relative link or image path into a full address, based on the file it is in.
 4. **Loading:** `src/hooks/useResearch.js` fetches and caches files by address, and ignores late replies after navigation. It treats 404 as "no research data", separate from a network error, which can be retried. It sends no login token.
 5. **Card:** `src/components/ResearchCard.jsx` puts the content inside `Card`, plus the view button. When a verse has no data, it says so and offers the chapter summary. If the English file exists, it also shows a "Show in English" button, for verses and chapter summaries. English content is labeled, and its links and images come from the English repo. Going to another verse returns to the translated repo.
 6. **Rendering:** `src/components/ResearchContent.jsx`, used by this card and the floating card, does this in order: `markdownToHtml`, fix link and image addresses, sanitize with `dompurify` (add it to `package.json`), then show.
    - Load images only as they scroll into view, and fit them to the card's width.
    - Keep the `dir` and `lang` attributes, which Hebrew needs.
+   - This is in `src/utils/researchHtml.js`. It also removes `id`, `class` and `style`, so the data can't affect the rest of the app.
 7. **Link targets:** `src/utils/researchLinks.js` works out what a link points to:
    - A Markdown file in the repo (verse, article, word or route): fetch and show it.
-   - An image: show it.
+   - An image: show it with its description and credit, which are in the paragraph after it.
+   - A link clicked with Ctrl, Cmd, Shift or Alt: leave it to the browser.
    - A `.geojson` file: open it in a new browser tab. Showing it on a map is a later step.
    - Any other website: open it in a new browser tab. Most sites don't let another page fetch or embed them.
-8. **Floating link card:** `src/components/ResearchLinkCard.jsx` is a non-modal window with a title, Back, "Open in new tab" and Close. It uses `react-draggable` and `react-resizable` (add it to `package.json`), stays within the workspace, and remembers its size. It shows loading, not-found and network errors.
+8. **Floating link card:** `src/components/ResearchLinkCard.jsx` is a non-modal window with a title, Back, "Open in new tab" and Close. It uses `react-draggable` and `react-resizable` (add it to `package.json`), stays within the window, and remembers its size and position (`src/utils/floatingBox.js`). Esc also closes it. `src/hooks/useResearchLinks.js` keeps the history for Back, and `src/hooks/useResearchFile.js` loads the page. It shows loading, not-found and network errors.
    - The Research card and this card handle their own link clicks and stop them reaching `useResourceClickListener`, so the old pop-up doesn't open too. Other cards' links don't change.
-9. **Menu:** add the item to `Drawer.jsx`, on the workspace only, with the card's saved state in `StoreContext`.
+   - It is rendered in `WorkspaceContainer`, outside the grid, so dragging it can't drag the Research card.
+9. **Menu:** add the item to `Drawer.jsx`, on the workspace only. It sets `isResearchCardRequested` in `StoreContext`, and the workspace then adds, restores or scrolls to the card. Whether the user has the card is saved by `useAddedScriptureCards`, like the added scripture cards.
 10. **Workspace:** add the card to `WorkspaceContainer.jsx` with the fixed ID `resource_card_research`. Extend `useAddedScriptureCards` so its layout code also places and restores this card, including after "Reset Resource Layout".
 11. **Text:** put all new text in `src/common/translation.json`.
 
@@ -74,7 +79,18 @@ images/WEB-0055_barleyhead.jpg   at most 640 pixels
 - In the app, with the sample data: add, switch views, navigate, move, hide, restore, reset layout, reload and remove. Check Leviticus 11 (97 images), a verse with no data, a Psalm title, Hebrew text direction, and offline.
 - Search order in the app: use mocked replies for the first two repos until a translated one exists, then change organization and language with the card open.
 - Links in the app: open each type, follow a link inside the card and go Back, drag and resize it (also in a small window), change verse while it is open, and check that links in the tN and tA cards still work as before.
-- Run `yarn` first: the installed `translation-helps-rcl` (3.6.10) and `single-scripture-rcl` (3.5.7) are older than `package.json` asks for (3.6.14 and 3.5.14).
+
+### Done
+- All 282 unit tests pass, including the new ones, and ESLint passes on the Research files.
+- In a browser with a stand-in login and live `en_resources` data: every item above except those under "Still to check". The Spanish repo and the network error were simulated.
+
+### Still to check
+- Dragging and resizing the Research card itself, and its font size.
+- Leviticus 11 (97 images).
+- Changing organization while the card is open (changing language was checked), and clicking a route's `.geojson` link. Both have unit tests.
+- Logging out and in with a real account, and editing and saving in other cards while the Research card is open.
+- The floating card's network error and "page not found" messages (the loading code has unit tests).
+- A touch screen, and the desktop app.
 
 ## Decided
 - The repo search order above.
@@ -83,3 +99,7 @@ images/WEB-0055_barleyhead.jpg   at most 640 pixels
 - There is one floating card. Clicking another link, in the Research card or in the floating card, replaces its content, and Back returns to the previous content.
 - One file per verse, and none for verses without data.
 - Chapter view is a summary, because that is what the chapter files hold.
+
+## Not done
+- If a translated repo has no file for a link, the floating card says the page was not found. It doesn't offer the English page, as the Research card does.
+- Showing route `.geojson` files on a map.

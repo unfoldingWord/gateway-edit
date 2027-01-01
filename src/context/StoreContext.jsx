@@ -148,6 +148,7 @@ export default function StoreContextProvider(props) {
   const [mergeCheck, setMergeCheck] = useState(0)
   const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false) // true while the cards are shown
   const [isAddScriptureCardOpen, setIsAddScriptureCardOpen] = useState(false)
+  const [isResearchCardRequested, setIsResearchCardRequested] = useState(false) // for the workspace to show it
   const [authError, setAuthError] = useState(0)
   const transtateRef = useRef(null)
 
@@ -220,6 +221,7 @@ export default function StoreContextProvider(props) {
       greekRepoUrl,
       hebrewRepoUrl,
       isAddScriptureCardOpen,
+      isResearchCardRequested,
       isWorkspaceOpen,
       languageId,
       lastError,
@@ -254,6 +256,7 @@ export default function StoreContextProvider(props) {
       setGreekRepoUrl,
       setHebrewRepoUrl,
       setIsAddScriptureCardOpen,
+      setIsResearchCardRequested,
       setIsWorkspaceOpen,
       setMainScreenRef,
       setShowAccountSetup,

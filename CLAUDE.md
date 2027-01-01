@@ -30,7 +30,7 @@ yarn test:headless       # starts dev server and runs Cypress headless
 
 - `dev`, `build` and `start` all run `scripts/set-env.sh` first. It updates `public/build_number` and writes `NEXT_PUBLIC_BUILD_NUMBER/BRANCH/CONTEXT` into `.env.local`, so those two files change when you run them.
 - Cypress needs a `cypress.env.json` with `TEST_USERNAME` and `TEST_PASSWORD` for a DCS account.
-- There is no `lint` script. Run `npx eslint <path>` against `.eslintrc.js`. Key rules: 2-space indent, `curly`, `brace-style: 1tbs`, `react/prop-types`, `no-nested-ternary`, `require-await`, `no-await-in-loop`, and `import/order` (builtin → external → internal → parent → sibling).
+- There is no `lint` script. Run `npx eslint <path>` against `.eslintrc.js`. This can fail with "couldn't determine the plugin `react-hooks` uniquely", because `eslint-config-next` may install its own copy of the plugin. If so, lint with a temporary config outside the repo that leaves out the `next` configs. Key rules: 2-space indent, `curly`, `brace-style: 1tbs`, `react/prop-types`, `no-nested-ternary`, `require-await`, `no-await-in-loop`, and `import/order` (builtin → external → internal → parent → sibling).
 - Jest ignores any path that contains `components`, so component tests are not run. The jest `moduleFileExtensions` is only `js`/`ts`.
 - The CI test job in `.github/workflows/main.yml` is disabled (`if: false`). CI only builds the Electronite desktop installers.
 
@@ -45,9 +45,18 @@ yarn test:headless       # starts dev server and runs Cypress headless
 ### State and data flow
 - Provider order: `AuthContextProvider` (`src/context/AuthContext.jsx`, which handles the Gitea login and server selection through `gitea-react-toolkit`) → `StoreContextProvider` (`src/context/StoreContext.jsx`, the app-wide state store).
 - `StoreContext` keeps the current reference, owner, language, server, card layout and similar settings. It persists them per user in localStorage (`useUserLocalStorage`, with keys namespaced by username). It also holds `mergeStatusForCards`: each card reports its merge status with the master branch through `updateMergeState`, and `useMergeCardsProps` / `useUpdateCardsProps` combine those reports into the header's app-wide "update from master" and "merge my work" actions.
-- `src/components/WorkspaceContainer.jsx` (about 1100 lines) is the center of the app. It builds the `resource-workspace-rcl` `Workspace` grid with `ScriptureCard`s (from `single-scripture-rcl`) and `ResourceCard`s (`src/components/ResourceCard.jsx`, which wraps `translation-helps-rcl` for tN/tQ/tW/tA/TWL). It also handles network and error popups, lexicon loading, and opening the word aligner.
+- `src/components/WorkspaceContainer.jsx` (about 1400 lines) is the center of the app. It builds the `resource-workspace-rcl` `Workspace` grid with `ScriptureCard`s (from `single-scripture-rcl`) and `ResourceCard`s (`src/components/ResourceCard.jsx`, which wraps `translation-helps-rcl` for tN/tQ/tW/tA/TWL). It also handles network and error popups, lexicon loading, and opening the word aligner.
 - `src/components/Layout.jsx` handles server selection through URL params, shows onboarding or login, and renders the header and footer.
+- Cards that the user adds from the left menu (read-only scripture cards and the Research card) are managed by `src/hooks/useAddedScriptureCards.js` and `src/utils/addedScriptureCards.js`, including their place in the layout.
+- `useResourceClickListener` (from `translation-helps-rcl`) listens for clicks on `window`. It cancels the default action of every click and opens links in its own pop-up, so ordinary links and form submit buttons don't work in the workspace. To make a link work, stop the click from reaching `window`, as `ResearchContent.jsx` does.
 - Storage: user settings go in localStorage. Alignment data goes in IndexedDB (`app-state`/`dataStore`). The lexicon cache goes in IndexedDB (`gloss-store`).
+
+### Research card
+Read-only background research for the current verse or chapter. The design and decisions are in `plans/add-research-card.md`.
+- The data is Markdown in `<languageId>_resources` repos, always on `https://git.door43.org`. `src/utils/researchRepo.js` uses the first that exists: the current organization's, then unfoldingWord's for the current language, then `unfoldingWord/en_resources`. Only a 404 moves on to the next; other errors are shown with Retry.
+- Files are `<book>/<chapter>/<verse>.md` and `<book>/<chapter>/chapter.md`. A missing file means there is no research, not an error.
+- `src/utils/researchHtml.js` converts and sanitizes the Markdown. Always use it (through `ResearchContent.jsx`), because `markdownToHtml` does not sanitize.
+- Links open in `ResearchLinkCard.jsx`, a floating card rendered outside the workspace grid.
 
 ### Word alignment
 - `WordAlignerDialog.jsx` and `WordAlignerArea.jsx` use `enhanced-word-aligner-rcl` (`useAlignmentSuggestions`, `TrainingState`).

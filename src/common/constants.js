@@ -43,3 +43,9 @@ export const RELOAD = 'Reload'
 export const CANCEL = 'Cancel'
 export const CLOSE = 'Close'
 export const LOADING = 'Loading...'
+
+// repos with research data for the Research card: <owner>/<languageId>_resources
+export const RESEARCH_SERVER = BASE_URL
+export const RESEARCH_DEFAULT_OWNER = 'unfoldingWord'
+export const RESEARCH_DEFAULT_LANGUAGE = 'en'
+export const RESEARCH_REPO_SUFFIX = '_resources'

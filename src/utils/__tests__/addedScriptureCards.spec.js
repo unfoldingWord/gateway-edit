@@ -10,6 +10,7 @@ import {
   removeCard,
   removeFromLayouts,
   updatePositions,
+  RESEARCH_CARD_ID,
 } from '../addedScriptureCards'
 
 const ult = {
@@ -102,5 +103,21 @@ describe('layout', () => {
   it('has default rows for the added cards', () => {
     expect(getDefaultLayoutRows(0)).toEqual({ widths: [], heights: [] })
     expect(getDefaultLayoutRows(4)).toEqual({ widths: [[1, 1, 1], [1, 1, 1]], heights: [[10], [10]] })
+  })
+})
+
+describe('Research card layout', () => {
+  const layouts = { lg: [{ i: 'resource_card_tn', x: 0, y: 0, w: 4, h: 10 }] }
+
+  it('gets a normal size at the bottom, after an added scripture card', () => {
+    const { lg } = fillLayouts(layouts, ['scripture_card_3', RESEARCH_CARD_ID])
+    expect(lg[2]).toMatchObject({ i: RESEARCH_CARD_ID, y: 20, w: 4, h: 10 })
+  })
+
+  it('goes back to where it was after being hidden', () => {
+    const position = { x: 4, y: 2, w: 6, h: 12 }
+    const shown = { lg: [...layouts.lg, { i: RESEARCH_CARD_ID, ...position }] }
+    const positions = updatePositions({}, shown, [RESEARCH_CARD_ID])
+    expect(fillLayouts(layouts, [RESEARCH_CARD_ID], positions).lg[1]).toMatchObject(position)
   })
 })

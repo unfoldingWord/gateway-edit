@@ -13,6 +13,7 @@ import IconButton from '@material-ui/core/IconButton'
 import ListItem from '@material-ui/core/ListItem'
 import List from '@material-ui/core/List'
 import AddIcon from '@material-ui/icons/Add'
+import MenuBookOutlinedIcon from '@material-ui/icons/MenuBookOutlined'
 import DashboardOutlinedIcon from '@material-ui/icons/DashboardOutlined'
 import { MergeBranchButton, MergeDialog, ErrorDialog } from 'translation-helps-rcl'
 import Divider from '@material-ui/core/Divider'
@@ -41,7 +42,7 @@ export default function Drawer({
     state: {
       mergeStatusForCards, cardsSaving, cardsLoadingMerge, isWorkspaceOpen, translate,
     },
-    actions: { setIsAddScriptureCardOpen },
+    actions: { setIsAddScriptureCardOpen, setIsResearchCardRequested },
   } = useContext(StoreContext)
 
   const { navigate } = useAppNavigation()
@@ -87,6 +88,11 @@ export default function Drawer({
   function onAddScriptureCard() {
     onClose()
     setIsAddScriptureCardOpen(true)
+  }
+
+  function onAddResearchCard() {
+    onClose()
+    setIsResearchCardRequested(true)
   }
 
   function onResetResourceLayout() {
@@ -139,6 +145,12 @@ export default function Drawer({
               <AddIcon />
             </ListItemIcon>
             <ListItemText primary={translate('add_scripture.title')} />
+          </ListItem>
+          <ListItem button id='add_research_card' onClick={onAddResearchCard}>
+            <ListItemIcon>
+              <MenuBookOutlinedIcon />
+            </ListItemIcon>
+            <ListItemText primary={translate('research.add')} />
           </ListItem>
         </List>
       )}
