@@ -8,6 +8,7 @@ import React, {
 import PropTypes from 'prop-types'
 import useLocalStorage from '@hooks/useLocalStorage'
 import * as useULS from '@hooks/useUserLocalStorage'
+import useAccountLayout from '@hooks/useAccountLayout'
 import { AuthContext } from '@context/AuthContext'
 import useSaveChangesPrompt from '@hooks/useSaveChangesPrompt'
 import { testForMergeError } from "@utils/merge";
@@ -102,6 +103,11 @@ export default function StoreContextProvider(props) {
     },
   } = useContext(AuthContext)
   const username = authentication?.user?.username || ''
+  const {
+    revision: settingsRevision,
+    isReady: isAccountLayoutReady,
+    problem: accountLayoutProblem,
+  } = useAccountLayout({ server, username, token: authentication?.token?.sha1 })
 
   /**
    * wrapper for useULS.useUserLocalStorage that applies current username
@@ -110,7 +116,7 @@ export default function StoreContextProvider(props) {
    * @return {any[]}
    */
   function useUserLocalStorage(key, initialValue) {
-    return useULS.useUserLocalStorage(username, key, initialValue)
+    return useULS.useUserLocalStorage(username, key, initialValue, settingsRevision)
   }
 
   const [mainScreenRef, setMainScreenRef] = useState(null)
@@ -127,6 +133,17 @@ export default function StoreContextProvider(props) {
     'showAccountSetup',
     true,
   )
+
+  useEffect(() => {
+    // the account setup isn't needed if the organization and language came from the user's account.
+    // TRICKY: read from localStorage, since the state is only updated after this. This way the setup never shows first.
+    const isKnown = key => !!useULS.getLocalStorageItem(useULS.getUserKey(username, key))
+
+    if (settingsRevision && username && showAccountSetup && isKnown('owner') && isKnown('languageId')) {
+      setShowAccountSetup(false)
+    }
+  }, [settingsRevision])
+
   const [taArticle, setTaArticle] = useState(null)
   const [selectedQuote, setQuote] = useUserLocalStorage('selectedQuote', null)
   // TODO blm: for now we use unfoldingWord for original language bibles
@@ -209,6 +226,7 @@ export default function StoreContextProvider(props) {
 
   const value = {
     state: {
+      accountLayoutProblem,
       appRef,
       authError,
       authentication,
@@ -220,6 +238,7 @@ export default function StoreContextProvider(props) {
       enableObsSupport,
       greekRepoUrl,
       hebrewRepoUrl,
+      isAccountLayoutReady,
       isAddScriptureCardOpen,
       isResearchCardRequested,
       isWorkspaceOpen,

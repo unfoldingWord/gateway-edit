@@ -49,7 +49,16 @@ yarn test:headless       # starts dev server and runs Cypress headless
 - `src/components/Layout.jsx` handles server selection through URL params, shows onboarding or login, and renders the header and footer.
 - Cards that the user adds from the left menu (read-only scripture cards and the Research card) are managed by `src/hooks/useAddedScriptureCards.js` and `src/utils/addedScriptureCards.js`, including their place in the layout.
 - `useResourceClickListener` (from `translation-helps-rcl`) listens for clicks on `window`. It cancels the default action of every click and opens links in its own pop-up, so ordinary links and form submit buttons don't work in the workspace. To make a link work, stop the click from reaching `window`, as `ResearchContent.jsx` does.
-- Storage: user settings go in localStorage. Alignment data goes in IndexedDB (`app-state`/`dataStore`). The lexicon cache goes in IndexedDB (`gloss-store`).
+- Storage: user settings go in localStorage. Alignment data goes in IndexedDB (`app-state`/`dataStore`). The lexicon cache goes in IndexedDB (`gloss-store`). The card layout, organization, language and Bible reference are also saved in the user's Door43 account (see below).
+
+### Settings in the user's account
+The card layout (with the hidden and added cards), organization, language and Bible reference are saved in `settings.json` in a private repo, `<username>/gatewayedit-settings`, so that they survive incognito windows and work on other computers. The design is in `plans/save-layout-to-account.md`.
+- **Privacy:** nothing confidential may be sent. Only what `filterSettings()` in `src/utils/accountLayout.js` copies is saved, and only while the repo is private. To save another setting, add it to `ACCOUNT_KEYS` and to that filter.
+- `src/utils/accountSettings.js` makes the requests. Don't use the repo functions of `gitea-react-toolkit` for this: their commits have the user's real email address.
+- `src/utils/accountLayoutSync.js` decides which settings win and when to save. Each save is a commit, so a change of only the Bible reference waits 5 minutes, or until the page is hidden or closed. `src/hooks/useAccountLayout.js` connects it to `StoreContext`.
+- The cards must not open before `isAccountLayoutReady`, or the grid would save its default layout over the user's.
+- Account Setup is skipped when the organization and language are known after loading. `Layout.jsx` shows a spinner until then.
+- Change these settings only through `useUserLocalStorage`. Changes made directly in localStorage are not saved in the account.
 
 ### Research card
 Read-only background research for the current verse or chapter. The design and decisions are in `plans/add-research-card.md`.
@@ -68,7 +77,7 @@ Most behavior is in these sibling unfoldingWord packages, so bugs often belong t
 - During development `package.json` sometimes points a dependency at a local `.tgz` file (for example `enhanced-word-aligner-rcl`). Switch it back to a published version before merging.
 
 ### UI libraries
-Both Material-UI v4 (`@material-ui/*`, used for the theme in `src/theme.js` and most components) and MUI v5 (`@mui/*`, used in the aligner dialogs) are installed. Tailwind v2 and react-bootstrap are also used. Follow whatever the file you are editing already uses.
+Both Material-UI v4 (`@material-ui/*`, used for the theme in `src/theme.js` and most components) and MUI v5 (`@mui/*`, used in the aligner dialogs) are installed. Tailwind v2 and react-bootstrap are also used. Follow whatever the file you are editing already uses, except for modals (dialogs, drawers): use v5, like the RCL dialogs. A v4 and a v5 modal that are open together keep taking the focus from each other until the call stack overflows.
 
 ### Desktop app (Electronite)
 The desktop app is a URL wrapper (`scripts/shared-build/main.js`) that loads `https://gatewayedit.com/`. It does not bundle the local build. Installers are built with `yarn mac:build-gwe-*-install` / `yarn win:build-gwe-*-install`. The intermediate build is in `scripts/gatewayedit-desktop` and the output goes to `./dist`. Electron and Electronite versions are set in `scripts/mac-build/package.json` and `scripts/win-build/package.json`.

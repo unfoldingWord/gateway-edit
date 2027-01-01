@@ -71,6 +71,8 @@ import useGoToVersePrompt from '@hooks/useGoToVersePrompt'
 import useResearchLinks from '@hooks/useResearchLinks'
 import useWindowDimensions from '@hooks/useWindowDimensions'
 import { translate } from '@utils/lexiconHelpers'
+import { DEFAULT_LAYOUT_HEIGHTS, DEFAULT_LAYOUT_WIDTHS } from '@utils/accountLayout'
+import { PROBLEMS, SETTINGS_REPO } from '@utils/accountSettings'
 import {
   getAddedCardId,
   getDefaultLayoutRows,
@@ -160,6 +162,7 @@ function WorkspaceContainer() {
 
   const {
     state: {
+      accountLayoutProblem,
       appRef,
       authError,
       authentication,
@@ -170,6 +173,7 @@ function WorkspaceContainer() {
       enableObsSupport,
       greekRepoUrl,
       hebrewRepoUrl,
+      isAccountLayoutReady,
       isAddScriptureCardOpen,
       isResearchCardRequested,
       languageId,
@@ -225,13 +229,22 @@ function WorkspaceContainer() {
     restoreLayout,
     showResearchCard,
   } = useAddedScriptureCards()
+  const isWorkspaceShown = workspaceReady && isAccountLayoutReady // the cards must open with the layout from the account
   const researchLinks = useResearchLinks()
   const [cardToRemove, setCardToRemove] = useState(null) // { id, title } of an added card, to confirm
 
   useEffect(() => {
-    setIsWorkspaceOpen(workspaceReady)
+    setIsWorkspaceOpen(isWorkspaceShown)
     return () => setIsWorkspaceOpen(false)
-  }, [workspaceReady])
+  }, [isWorkspaceShown])
+
+  useEffect(() => {
+    if (accountLayoutProblem === PROBLEMS.PUBLIC) {
+      enqueueSnackbar(translate('account_layout.public_repo', { repo: SETTINGS_REPO }), { variant: 'warning' })
+    } else if (accountLayoutProblem) {
+      console.warn(`WorkspaceContainer - the layout is not saved in the account: ${accountLayoutProblem}`)
+    }
+  }, [accountLayoutProblem])
 
   const [
     {
@@ -1281,7 +1294,7 @@ useEffect(() => {
   }, [originalChapterShown, originalScriptureBookObjects, originalLanguageId, origlangLexConfig])
 
   return (
-    (!workspaceReady) ? // Do not render workspace until user logged in and we have user settings
+    (!isWorkspaceShown) ? // Do not render workspace until user logged in and we have user settings
       <>
         {showNetworkError()}
         <CircularProgress size={180} />
@@ -1311,12 +1324,10 @@ useEffect(() => {
             onLayoutChange(layouts)
           }}
           layoutWidths={[
-            [1, 1, 1],
-            [2, 2],
-            [1, 1.5, 1.5],
+            ...DEFAULT_LAYOUT_WIDTHS,
             ...addedCardRows.widths,
           ]}
-          layoutHeights={[[5], [10, 10], [10, 10], ...addedCardRows.heights]}
+          layoutHeights={[...DEFAULT_LAYOUT_HEIGHTS, ...addedCardRows.heights]}
           minW={3}
           minH={4}
           breakpoints={{

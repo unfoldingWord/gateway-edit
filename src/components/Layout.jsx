@@ -4,6 +4,7 @@ import { AuthenticationContext } from 'gitea-react-toolkit'
 import Header from '@components/Header'
 import Footer from '@components/Footer'
 import Onboarding from '@components/Onboarding'
+import CircularProgress from '@components/CircularProgress'
 import { StoreContext } from '@context/StoreContext'
 import { getBuildId } from '@utils/build'
 import { APP_NAME, BASE_URL, PROD, QA, QA_BASE_URL } from '@common/constants'
@@ -38,6 +39,7 @@ export default function Layout({
   const storeContext = useContext(StoreContext)
   const {
     state: {
+      isAccountLayoutReady,
       languageId,
       mergeStatusForCards,
       owner,
@@ -77,7 +79,9 @@ export default function Layout({
   }, [router?.query]) // TRICKY query property not loaded on first pass, so watch for change
 
   const buildId = useMemo(getBuildId, [])
-  useValidateAccountSettings(authentication, showAccountSetup, languageId, owner, setShowAccountSetup)
+  // the organization and language may still come from the user's Door43 account, and then the setup isn't needed
+  const isLoadingSettings = authentication && !isAccountLayoutReady
+  useValidateAccountSettings(isAccountLayoutReady && authentication, showAccountSetup, languageId, owner, setShowAccountSetup)
 
   return (
     <div
@@ -97,10 +101,15 @@ export default function Layout({
         {showChildren || (authentication && !showAccountSetup) ? (
           children
         ) : (
-          <Onboarding
-            authentication={authentication}
-            authenticationComponent={authenticationComponent}
-          />
+          <>
+            {isLoadingSettings && <CircularProgress size={180} />}
+            {!isLoadingSettings && (
+              <Onboarding
+                authentication={authentication}
+                authenticationComponent={authenticationComponent}
+              />
+            )}
+          </>
         )}
       </main>
       <Footer
