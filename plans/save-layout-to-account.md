@@ -9,6 +9,9 @@
   - Account Setup is skipped if the organization and language are known after login.
   - Choosing an organization or going to another verse also creates the repo, so nearly every user gets one.
   - A change of only the verse is saved after 5 minutes without another, or when the page is hidden or closed, to limit commits. An unsent verse never undoes settings that another browser saved since.
+- **Also added:** settings of each card (`cardSettings`): the scripture it was switched to, the verse/chapter view, font size, Markdown view and columns. Also the recent scriptures (`scriptureVersionHistory`).
+  - Scriptures whose repo isn't public stay in that browser only. Titles are replaced by the name of the repo, since a card can save the title of the scripture it showed before.
+  - Not saved: the size and place of dialogs, the selected note, the feedback form, the server and developer settings.
 - The file is `settings.json`, since it holds more than the layout.
 - Logging in elsewhere ends the earlier login's access (the app already did this), so two browsers can't both save at once. Unsent changes wait for the next login.
 

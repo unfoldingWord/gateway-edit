@@ -1,5 +1,5 @@
 import {
-  addLocalCards, filterSettings, getCardRepoUrl, getReplacedCards, isCustomized,
+  addLocalCards, filterSettings, getBrowserCardSettings, getScripturesToCheck, getCardRepoUrl, getReplacedCards, isCustomized,
 } from '../accountLayout'
 
 const server = 'https://git.door43.org'
@@ -57,6 +57,72 @@ describe('filterSettings', () => {
       { ...ult, resourceLink: 'https://git.door43.org/a/en_ult' },
       { ...ult, cardNum: 5 },
     ])
+  })
+
+  it('keeps the verse or chapter view of each card, but not of cards that are left out', () => {
+    const { settings: filtered } = filterSettings({
+      ...settings,
+      cardSettings: {
+        scripturePaneChapterView_0: true, scripturePaneChapterView_3: false, scripturePaneChapterView_4: true,
+        scripturePaneChapterView_1: 'PRIVATE', chapterView_resource_card_research: true, scripturePaneConfig_0: 'PRIVATE',
+      },
+    }, isPublic)
+
+    expect(filtered.cardSettings).toEqual({
+      scripturePaneChapterView_0: true, scripturePaneChapterView_3: false, chapterView_resource_card_research: true,
+    })
+  })
+
+  describe('scriptures of the other cards', () => {
+    const literal = { ...ult, cardNum: undefined, title: 'Secret title', owner: 'org', resourceId: 'TARGET_LITERAL', resourceLink: 'org/en/TARGET_LITERAL/master' }
+    const ust = { ...ult, title: 'Secret title of the one before', resourceId: 'ust', resourceLink: 'unfoldingWord/en/ust/master', userAdded: true }
+    const hidden = { ...secret, resourceLink: 'secretOrg/en/ult/master', userAdded: true }
+    const target = { server, owner: 'org', languageId: 'en' }
+    const chosen = {
+      owner: 'org', languageId: 'en',
+      scriptureVersionHistory: [literal, { ...ust, token: 'PRIVATE' }, hidden, { url: 'https://x/secret', title: 'secret' }],
+      cardSettings: {
+        scripturePaneConfig_0: literal, scripturePaneTarget_0: target,
+        scripturePaneConfig_1: { ...ust, token: 'PRIVATE' }, scripturePaneTarget_1: target,
+        scripturePaneConfig_2: hidden, scripturePaneTarget_2: target, scripturePaneConfig_4: hidden,
+      },
+    }
+    const filtered = filterSettings(chosen, isPublic)
+
+    it('leaves out what is not public, and titles that may come from there', () => {
+      expect(JSON.stringify(filtered.settings)).not.toMatch(/secret|PRIVATE/i)
+      expect(Object.keys(filtered.settings.cardSettings)).toEqual(['scripturePaneConfig_0', 'scripturePaneConfig_1'])
+      expect(filtered.settings.scriptureVersionHistory.map(({ title }) => title)).toEqual(['unfoldingWord/en_ust'])
+      expect(filtered.localKeys).toEqual(['scripturePaneConfig_2'])
+      expect(getScripturesToCheck(chosen).others.map(({ owner }) => owner)).toEqual(['unfoldingWord', 'secretOrg', 'unfoldingWord', 'secretOrg'])
+    })
+
+    it('puts them in a browser, and keeps what is only there', () => {
+      expect(filterSettings(filtered.settings).settings).toEqual(filtered.settings) // the same when read back
+      const result = getBrowserCardSettings(filtered.settings, chosen, filtered, server)
+      expect(result.scripturePaneConfig_1).toMatchObject({ resourceId: 'ust' })
+      expect(result.scripturePaneTarget_1).toEqual(target)
+      expect(result.scripturePaneConfig_2).toBeUndefined()
+      expect(result.scriptureVersionHistory.map(({ title }) => title)).toEqual(['unfoldingWord/en_ust', 'Secret title', 'Secret Bible'])
+      expect(getBrowserCardSettings(filtered.settings, {}, {}, server).scriptureVersionHistory).toHaveLength(1)
+    })
+
+    it('leaves out a scripture that was chosen for another organization', () => {
+      expect(filterSettings({ ...chosen, owner: 'other' }, isPublic).settings.cardSettings).toEqual({})
+    })
+  })
+
+  it('keeps font sizes, the Markdown view and columns only if they are valid', () => {
+    const cardSettings = {
+      scripturePaneFontSize_0: 120, fontSize_resource_card_tn: 90, markdownViewresource_card_tn: false,
+      filters_resource_card_tn: ['Reference', 'SupportReference', 'Note'],
+    }
+    const filter = values => filterSettings({ cardSettings: values }).settings.cardSettings
+    expect(filter(cardSettings)).toEqual(cardSettings)
+    expect(filter({
+      scripturePaneFontSize_0: 'x', fontSize_resource_card_tn: -1, markdownViewresource_card_tn: 1,
+      filters_resource_card_tn: ['Note', 'some text, from a note'], headers_resource_card_tn: ['Note'],
+    })).toEqual({})
   })
 
   it('keeps the organization, language and reference only if they are complete', () => {

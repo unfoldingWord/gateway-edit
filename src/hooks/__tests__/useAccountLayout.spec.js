@@ -339,6 +339,38 @@ describe('saving', () => {
   })
 })
 
+describe('chapter view', () => {
+  const KEY = 'scripturePaneChapterView_0'
+  let isChapterView, setIsChapterView
+
+  // the card opens after the settings are loaded, as in the app
+  function Card() {
+    [isChapterView, setIsChapterView] = useUserLocalStorage('ann', KEY, false)
+    return null
+  }
+
+  function App() {
+    const { isReady } = useAccountLayout({ server, username: 'ann', token: 'TOKEN' })
+    return isReady ? React.createElement(Card) : null
+  }
+
+  it.each([[true], [false]])('is saved and restored in a browser that had the opposite (%s)', async value => {
+    setFile({ cardSettings: { [KEY]: !value } })
+    const view = render(React.createElement(App))
+    await flush()
+    expect(isChapterView).toBe(!value)
+    act(() => setIsChapterView(value))
+    await flush(10000)
+    expect(saved().settings.cardSettings).toEqual({ [KEY]: value })
+    view.unmount()
+    localStorage.clear()
+    setLocal(KEY, !value)
+    render(React.createElement(App))
+    await flush()
+    expect(isChapterView).toBe(value)
+  })
+})
+
 describe('organization, language and reference', () => {
   const MINUTES = 60 * 1000
 
@@ -404,4 +436,38 @@ describe('organization, language and reference', () => {
       expect(layout.lg[0].w).toBe(width)
       expect(reference).toEqual(place)
     })
+})
+
+describe('scripture of a card', () => {
+  const KEY = 'scripturePaneConfig_0'
+  const TARGET_KEY = 'scripturePaneTarget_0'
+  const target = { server, owner: 'org', languageId: 'en' }
+  const scripture = owner => ({
+    server, owner, languageId: 'en', resourceId: 'ust', title: `${owner}/en_ust`, resourceLink: `${owner}/en/ust/master`, userAdded: true,
+  })
+
+  it.each([['open', true], ['secret', false], ['broken', false]])('is saved if its repo is public: %s', async (owner, isSaved) => {
+    dcs.others = { '/repos/open/en_ust': [200, { private: false }], '/repos/broken/en_ust': [500, {}] }
+    setFile({ owner: 'org', languageId: 'en' })
+    const view = await open()
+    setLocal(KEY, scripture(owner))
+    setLocal(TARGET_KEY, target)
+    setLocal('scriptureVersionHistory', [scripture(owner)])
+    act(() => setHidden(['tn']))
+    await flush(10000)
+    expect(saved().settings.minimizedCardIds).toEqual(['tn'])
+    expect(JSON.stringify(saved()).includes(owner)).toBe(isSaved)
+    view.unmount()
+    await open()
+    expect(getLocal(KEY)).toEqual(scripture(owner)) // also if it is only in this browser
+    expect(getLocal('scriptureVersionHistory')).toEqual([scripture(owner)])
+  })
+
+  it('replaces the one of another organization', async () => {
+    setFile({ owner: 'org', languageId: 'en', cardSettings: { [KEY]: scripture('open') } })
+    setLocal(KEY, scripture('old'))
+    setLocal(TARGET_KEY, { ...target, owner: 'old' })
+    await open()
+    expect([getLocal(KEY), getLocal(TARGET_KEY)]).toEqual([scripture('open'), target])
+  })
 })

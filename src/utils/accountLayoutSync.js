@@ -7,8 +7,11 @@ import { getLocalStorageItem, getUserKey, setLocalStorageValue } from '@hooks/us
 import {
   addLocalCards,
   filterSettings,
+  getBrowserCardSettings,
   getCardRepoUrl,
   getReplacedCards,
+  getScripturesToCheck,
+  isCardSettingKey,
   isCustomized,
   ACCOUNT_KEYS,
   REFERENCE_KEY,
@@ -28,8 +31,8 @@ export const REFERENCE_SAVE_DELAY = 5 * 60 * 1000 // if the user only went to an
 export const FIRST_SAVE_DELAY = 1500 // the first save takes longer, so there might not be time for it when closing
 
 /**
- * `{ server, sha, pending, isOnlyReference, localCardNums }`: what this browser last loaded or saved, if it has changes to
- * save, and if those are only to the Bible reference
+ * `{ server, sha, pending, isOnlyReference, localCardNums, localKeys, localLinks }`: what this browser last loaded or
+ * saved, if it has changes to save, if those are only to the Bible reference, and what is only in this browser
  */
 const STATE_KEY = 'accountLayoutState'
 
@@ -55,7 +58,7 @@ export function createAccountLayoutSync({
   let changeCount = 0
   let hasNewChanges = false // since the current save began
   let isRepoChecked = false // that it is private, since the last save
-  const publicRepos = new Map() // by url, whether the repos of the added cards are public
+  const publicRepos = new Map() // by url, whether the repos of the scriptures are public
 
   const getAccount = () => ({ server, username, token: getToken() })
 
@@ -65,10 +68,21 @@ export function createAccountLayoutSync({
   }
 
   const setState = changes => setLocalStorageValue(getUserKey(username, STATE_KEY), { ...getState(), ...changes })
-  const readSettings = () => ACCOUNT_KEYS.reduce((settings, key) => (
-    { ...settings, [key]: getLocalStorageItem(getUserKey(username, key)) }
-  ), {})
-  const getCards = () => readSettings().addedScriptureCards?.cards || []
+
+  function readSettings() {
+    const read = keys => keys.reduce((settings, key) => (
+      { ...settings, [key]: getLocalStorageItem(getUserKey(username, key)) }
+    ), {})
+    const prefix = getUserKey(username, '')
+    const userKeys = Object.keys(localStorage).filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length))
+    return { ...read(ACCOUNT_KEYS), cardSettings: read(userKeys.filter(isCardSettingKey)) }
+  }
+
+  const areReposChecked = () => {
+    const { cards, others } = getScripturesToCheck(readSettings())
+    return [...cards, ...others].every(scripture => publicRepos.has(getCardRepoUrl(scripture)))
+  }
+
   const filterForAccount = () => filterSettings(readSettings(), card => publicRepos.get(getCardRepoUrl(card)) === true)
 
   function reportProblem(problem) {
@@ -89,13 +103,16 @@ export function createAccountLayoutSync({
   /** replaces the layout of this browser */
   function applySettings(accountSettings, sha) {
     const browserSettings = readSettings()
-    const { localCardNums } = getState()
-    const settings = addLocalCards(filterSettings(accountSettings).settings, browserSettings, localCardNums)
+    const state = getState()
+    const settings = addLocalCards(filterSettings(accountSettings).settings, browserSettings, state.localCardNums)
 
     getReplacedCards(settings, browserSettings).flatMap(getCardStorageKeys)
       .forEach(key => localStorage.removeItem(getUserKey(username, key)))
-    ACCOUNT_KEYS.filter(key => settings[key] !== undefined)
-      .forEach(key => setLocalStorageValue(getUserKey(username, key), settings[key]))
+
+    const newSettings = { ...settings, ...getBrowserCardSettings(settings, browserSettings, state, server) }
+
+    Object.keys(newSettings).filter(key => key !== 'cardSettings')
+      .forEach(key => setLocalStorageValue(getUserKey(username, key), newSettings[key]))
     setState({ sha, pending: false })
   }
 
@@ -146,6 +163,24 @@ export function createAccountLayoutSync({
     return preparing
   }
 
+  /** finds out which scriptures may be saved. Rejects if that isn't known for an added card. */
+  async function checkRepos() {
+    const { cards, others } = getScripturesToCheck(readSettings())
+    const cardUrls = cards.map(getCardRepoUrl)
+    const urls = [...new Set([...cardUrls, ...others.map(getCardRepoUrl)])].filter(url => !publicRepos.has(url))
+
+    await Promise.all(urls.map(async url => {
+      try {
+        publicRepos.set(url, await isPublicRepo(url))
+      } catch (error) {
+        if (cardUrls.includes(url)) {
+          throw error
+        }
+        publicRepos.set(url, false) // such as an old scripture on a server that is gone, which must not stop the save
+      }
+    }))
+  }
+
   /** @return {Promise<boolean>} true if the layout can be saved */
   async function runChecks() {
     await ensureLoaded()
@@ -154,11 +189,7 @@ export function createAccountLayoutSync({
       return false
     }
 
-    for (const url of getCards().map(getCardRepoUrl)) {
-      if (!publicRepos.has(url)) {
-        publicRepos.set(url, await isPublicRepo(url)) // eslint-disable-line no-await-in-loop
-      }
-    }
+    await checkRepos()
 
     if (!isRepoChecked) {
       const problem = await ensurePrivateRepo(getAccount())
@@ -176,7 +207,7 @@ export function createAccountLayoutSync({
   /** sends the layout, if it differs from what is in the account. prepare() must be done. */
   async function write(isClosing) {
     const savedCount = changeCount
-    const { settings, localCardNums } = filterForAccount()
+    const { settings, ...local } = filterForAccount()
 
     if (!account.settings || !isEqual(settings, filterSettings(account.settings).settings)) {
       isRepoChecked = false // check again before the next save
@@ -198,7 +229,7 @@ export function createAccountLayoutSync({
       }
       account.settings = settings
     }
-    setState({ sha: account.sha, localCardNums, pending: changeCount !== savedCount })
+    setState({ sha: account.sha, ...local, pending: changeCount !== savedCount })
   }
 
   /** saves now, if there are changes */
@@ -210,9 +241,8 @@ export function createAccountLayoutSync({
     }
 
     if (!saving) {
-      const areCardsChecked = getCards().every(card => publicRepos.has(getCardRepoUrl(card)))
       // TRICKY: when the page is closing, only a request that is sent right away will finish
-      const sent = canSave && isRepoChecked && areCardsChecked ?
+      const sent = canSave && isRepoChecked && areReposChecked() ?
         write(isClosing) :
         prepare().then(isPrepared => isPrepared && write(isClosing))
 

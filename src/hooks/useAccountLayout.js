@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { onUserSettingChange } from '@hooks/useUserLocalStorage.jsx' // jest needs the extension
-import { ACCOUNT_KEYS } from '@utils/accountLayout'
+import { isAccountKey, isAutomaticKey } from '@utils/accountLayout'
 import { createAccountLayoutSync } from '@utils/accountLayoutSync'
 
 const GESTURE_TIME = 1000 // in milliseconds
-// the grid also changes these by itself, such as when it opens or the window is resized
-const GRID_KEYS = ['resourceLayout', 'addedScriptureCardPositions']
 
 /**
  * Loads the user's card layout, organization, language and Bible reference from their Door43 account after login, and saves them there when
@@ -34,7 +32,7 @@ export default function useAccountLayout({ server, username, token }) {
       return
     }
 
-    let lastGesture = 0 // when a mouse button or finger was last lifted, which ends a move or resize
+    let lastGesture = 0 // when a mouse button or finger was last lifted, which ends a move or resize, or a key pressed
     const sync = createAccountLayoutSync({
       server,
       username,
@@ -47,9 +45,9 @@ export default function useAccountLayout({ server, username, token }) {
     })
 
     const removeListener = onUserSettingChange((changedUser, changedKey, value) => {
-      const isAutomatic = GRID_KEYS.includes(changedKey) && value !== null && (Date.now() - lastGesture > GESTURE_TIME)
+      const isAutomatic = isAutomaticKey(changedKey) && value !== null && (Date.now() - lastGesture > GESTURE_TIME)
 
-      if (changedUser === username && ACCOUNT_KEYS.includes(changedKey) && !isAutomatic) {
+      if (changedUser === username && isAccountKey(changedKey) && !isAutomatic) {
         sync.onChange(changedKey)
       }
     })
@@ -68,6 +66,7 @@ export default function useAccountLayout({ server, username, token }) {
 
     window.addEventListener('mouseup', onGesture, true)
     window.addEventListener('touchend', onGesture, true)
+    window.addEventListener('keydown', onGesture, true)
     window.addEventListener('online', onOnline)
     document.addEventListener('visibilitychange', onHide)
     sync.start()
@@ -75,6 +74,7 @@ export default function useAccountLayout({ server, username, token }) {
     return () => {
       window.removeEventListener('mouseup', onGesture, true)
       window.removeEventListener('touchend', onGesture, true)
+      window.removeEventListener('keydown', onGesture, true)
       window.removeEventListener('online', onOnline)
       document.removeEventListener('visibilitychange', onHide)
       removeListener()

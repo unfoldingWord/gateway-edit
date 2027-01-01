@@ -53,7 +53,7 @@ yarn test:headless       # starts dev server and runs Cypress headless
 
 ### Settings in the user's account
 The card layout (with the hidden and added cards), organization, language and Bible reference are saved in `settings.json` in a private repo, `<username>/gatewayedit-settings`, so that they survive incognito windows and work on other computers. The design is in `plans/save-layout-to-account.md`.
-- **Privacy:** nothing confidential may be sent. Only what `filterSettings()` in `src/utils/accountLayout.js` copies is saved, and only while the repo is private. To save another setting, add it to `ACCOUNT_KEYS` and to that filter.
+- **Privacy:** nothing confidential may be sent. Only what `filterSettings()` in `src/utils/accountLayout.js` copies is saved, and only while the repo is private. To save another setting, add it to `ACCOUNT_KEYS` and to that filter, or to `CARD_SETTINGS` if each card has its own key for it (such as its scripture, font size, columns and verse/chapter view). Scriptures are sent only if their repo is public, and never with the title that a card saved, since that can belong to the scripture it showed before.
 - `src/utils/accountSettings.js` makes the requests. Don't use the repo functions of `gitea-react-toolkit` for this: their commits have the user's real email address.
 - `src/utils/accountLayoutSync.js` decides which settings win and when to save. Each save is a commit, so a change of only the Bible reference waits 5 minutes, or until the page is hidden or closed. `src/hooks/useAccountLayout.js` connects it to `StoreContext`.
 - The cards must not open before `isAccountLayoutReady`, or the grid would save its default layout over the user's.
