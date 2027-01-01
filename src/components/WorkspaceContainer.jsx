@@ -79,6 +79,8 @@ import {
 } from '@utils/addedScriptureCards'
 import { getBuildId } from '@utils/build'
 import { joinVerseObjects } from '@utils/origQuoteHelpers'
+import { getLinkType } from '@utils/researchLinks'
+import { findResearchRepo } from '@utils/researchRepo'
 import {getMonitor} from "@utils/monitor";
 import {AuthContext} from "@context/AuthContext";
 import ErrorPopup from "@components/ErrorPopUp";
@@ -258,7 +260,24 @@ function WorkspaceContainer() {
     languageId,
     server,
     owner,
+    onOpenArticle: openLexiconArticle,
   })
+
+  /**
+   * opens a background article that the lexicon popup links to, in the floating card for research links
+   * @param {string} path - of the article in the research repo
+   */
+  async function openLexiconArticle(path) {
+    try {
+      const repo = await findResearchRepo(owner, languageId)
+      researchLinks.openLink({
+        repo, path, type: getLinkType(path), caption: '', fontSize: 100,
+      })
+    } catch (error) {
+      console.warn(`WorkspaceContainer - could not open ${path}`, error)
+      enqueueSnackbar(translate('research.error'), { variant: 'error' })
+    }
+  }
 
   /**
    * clean up quote before applying

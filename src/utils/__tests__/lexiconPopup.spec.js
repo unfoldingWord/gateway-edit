@@ -1,5 +1,6 @@
 import translations from '../../common/translation.json'
 import {
+  getArticlePaths,
   getLexiconMessageKey,
   getLexiconPopupData,
   getLexiconReferences,
@@ -70,7 +71,7 @@ describe('getLexiconPopupData', () => {
       partOfSpeech: 'noun f',
       brief: 'Spirit, breeze',
       text: '',
-      verseSense: { glosses: 'breeze, wind', topic: 'Air', definition: 'movement of air' },
+      verseSense: { glosses: 'breeze, wind', topic: 'Air', definition: 'movement of air', comment: '', articles: [] },
       otherSenses: [
         { glosses: 'Spirit', topic: 'Deities', lemma: '' },
         { glosses: 'spirit', topic: 'Spirits', lemma: '' },
@@ -100,7 +101,7 @@ describe('getLexiconPopupData', () => {
       partOfSpeech: 'noun f',
       brief: 'living creature',
       text: '',
-      verseSense: { glosses: 'living creature, beast', topic: 'Animals', definition: 'any land animal' },
+      verseSense: { glosses: 'living creature, beast', topic: 'Animals', definition: 'any land animal', comment: '', articles: [] },
       otherSenses: [
         { glosses: 'appetite, hunger', topic: 'Needs', lemma: '' },
         { glosses: 'alive, living', topic: 'Alive', lemma: 'חַי' },
@@ -129,7 +130,7 @@ describe('getLexiconPopupData', () => {
   it('uses the definition once when a sense has no glosses, and the part of speech of the sense', () => {
     const sense = { definition: 'marker of a question', partOfSpeech: ['particle'], references: ['jhn 1:1'] }
     const data = getData({ lemma: 'x', partOfSpeech: ['adv.'], senses: [sense] }, 'jhn', '1', '1')
-    expect(data.verseSense).toEqual({ glosses: 'marker of a question', topic: '', definition: '' })
+    expect(data.verseSense).toEqual({ glosses: 'marker of a question', topic: '', definition: '', comment: '', articles: [] })
     expect(data.partOfSpeech).toEqual('particle')
   })
 
@@ -146,6 +147,39 @@ describe('getLexiconPopupData', () => {
     expect(getLexiconPopupData(null, { bookId: 'gen', chapter: '1', verse: '1' })).toBeNull()
     expect(getLexiconPopupData(undefined)).toBeNull()
     expect(getLexiconPopupData(spirit).otherSenses).toHaveLength(4)
+  })
+})
+
+describe('comment and articles', () => {
+  const belt = { // G2223, with a second word for the same number
+    lemma: 'ζώνη',
+    senses: [
+      { glosses: ['belt'], comments: 'A strip of leather.\n', links: ['realia:6.6', 'realia:10.1'], references: ['mat 3:4', 'act 21:11'] },
+      { glosses: ['purse'], comments: 'For money.', references: ['mat 10:9', 'act 21:11'] },
+    ],
+    otherEntries: [{ lemma: 'x', senses: [{ glosses: ['y'], comments: 'Other word.', links: ['flora:3.1.4'], references: ['rev 1:13'] }] }],
+  }
+
+  it('are those of the sense for the verse', () => {
+    const { verseSense } = getData(belt, 'mat', '3', '4')
+    expect(verseSense.comment).toEqual('A strip of leather.')
+    expect(verseSense.articles).toEqual(['articles/realia-6.6.md', 'articles/realia-10.1.md'])
+    expect(getData(belt, 'mat', '10', '9').verseSense).toMatchObject({ comment: 'For money.', articles: [] })
+  })
+
+  it('can be those of another word with the same Strong\'s number', () => {
+    expect(getData(belt, 'rev', '1', '13').verseSense).toMatchObject({ comment: 'Other word.', articles: ['articles/flora-3.1.4.md'] })
+  })
+
+  it('are left out when no sense, or several, are listed for the verse', () => {
+    expect(getData(belt, 'mat', '1', '1').verseSense).toBeNull()
+    expect(getData(belt, 'act', '21', '11').verseSense).toBeNull()
+  })
+
+  it('leaves out links that are not to an article, and duplicates', () => {
+    expect(getArticlePaths(['Flora:5.1.5', 'flora:5.1.5', 'Fauna:2', 'SAHD@http://example.org/a.pdf', 'realia:../x', 'realia:']))
+      .toEqual(['articles/flora-5.1.5.md', 'articles/fauna-2.md'])
+    expect(getArticlePaths(undefined)).toEqual([])
   })
 })
 
