@@ -79,7 +79,7 @@
     "react-json-view": "^1.21.3",
     "regenerator-runtime": "^0.13.7",
     "resource-workspace-rcl": "2.1.4",
-    "scripture-resources-rcl": "6.6.5",
+    "scripture-resources-rcl": "6.6.7",
     "single-scripture-rcl": "3.5.14",
     "string-punctuation-tokenizer": "^2.2.0",
     "tailwindcss": "^2.0.4",

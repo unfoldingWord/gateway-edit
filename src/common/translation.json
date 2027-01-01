@@ -12,7 +12,6 @@
   "lexicon_popup.show_more": "Show more",
   "lexicon_popup.show_less": "Show less",
   "lexicon_popup.article": "Background article",
-  "lexicon_popup.click_word": "Click the word to keep this open and read more",
   "lexicon_popup.loading": "Loading lexicon…",
   "lexicon_popup.load_failed": "The lexicon could not be loaded",
   "lexicon_popup.no_entry": "No entry for this word",

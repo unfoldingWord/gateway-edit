@@ -42,11 +42,11 @@ The first version has what is listed here. Set phrases, synonyms, antonyms, vers
 4. **Style - done, except to check the fonts in the app:** the white box with border and shadow that the quote selector and warnings use, the same half-second delay, and a maximum height that fits the screen (already done in the quote selector). Hebrew in Ezra, Greek in Noto Sans.
 5. **Messages (gateway-edit) - done:** a plain "Loading lexicon…", "No entry for this word", "The lexicon could not be loaded" or "Go to this word's verse to load its entry" in place of the definition.
 6. **Localization - done:** all new text goes in `translation.json`. Show definitions as plain text, not HTML; the current English lexicons contain no HTML tags.
-7. **Second phase: click to keep the popup open (scripture-resources-rcl) - done:** on the scripture cards, a click on a word keeps its popup open, with a close button. Another click on the word, Escape, a click outside or changing verse closes it, and meanwhile hovering other words doesn't open theirs. Not in the quote selector, where a click selects the word; the aligner's popup already stays open.
+7. **Second phase: click to keep the popup open (scripture-resources-rcl) - done:** on the scripture cards, a click on a word, or anywhere in its popup, keeps the popup open, with a close button. Another click on the word, Escape, a click outside or changing verse closes it, and meanwhile hovering other words doesn't open theirs. Not in the quote selector, where a click selects the word; the aligner's popup already stays open.
 
 ## Third phase: comments and background articles
 - **Shown for the sense listed for the verse:** the UBS comment, and a "Background article" link for each article in `links`. If no sense or several match, neither is shown.
-- **Long comments** are cut to about 300 characters. In a popup kept open by a click, "Show more" opens the rest. While hovering, a line says to click the word.
+- **Long comments** are cut to about 300 characters. "Show more" opens the rest, and keeps the popup open.
 - **Articles** open in the floating card of the Research card, from the repo found by `researchRepo.js`, and the popup then closes. This works without the Research card.
 - **Quote selector and aligner:** only the start of the comment. They have no article links, because the floating card would open behind their dialogs.
 - **Needs** a scripture-resources-rcl release after 6.6.5. Earlier versions ignore the new data.

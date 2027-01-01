@@ -514,6 +514,11 @@
   dependencies:
     regenerator-runtime "^0.14.0"
 
+"@babel/runtime@^7.29.7 || ^8.0.5":
+  version "8.1.8"
+  resolved "https://registry.yarnpkg.com/@babel/runtime/-/runtime-8.1.8.tgz#42567f02ee4aeb509a856d3b4d33c7070c487530"
+  integrity sha512-Ic76uDp4SBqEaSlti7RZxkC7ncrBzYlSVU3ZuSvvDqk2VKMjYBvFPuAYVLC8gXcky9Y4EBK6bLye4chPwLIyWQ==
+
 "@babel/runtime@^7.6.3":
   version "7.29.2"
   resolved "https://registry.npmjs.org/@babel/runtime/-/runtime-7.29.2.tgz"
@@ -1181,7 +1186,7 @@
 
 "@gwdevs/extensible-rcl@^1.0.1":
   version "1.0.1"
-  resolved "https://registry.npmjs.org/@gwdevs/extensible-rcl/-/extensible-rcl-1.0.1.tgz"
+  resolved "https://registry.yarnpkg.com/@gwdevs/extensible-rcl/-/extensible-rcl-1.0.1.tgz#0f0f7a9342e9c4268f3b308e11a613bcbc959718"
   integrity sha512-bvRUJFbf8Z96Y9vWqasYMFNvo2+DiMOFBnXHSAK8UKM5kYXb/QVyHhNPn4GwRHnet2iJ7Yf+o9CVvj0wBZYGpg==
 
 "@hapi/hoek@^9.0.0":
@@ -1918,7 +1923,7 @@
     "@mui/utils" "^6.4.9"
     prop-types "^15.8.1"
 
-"@mui/styled-engine@6.5.0", "@mui/styled-engine@^6.5.0", "@mui/styled-engine@npm:@mui/styled-engine-sc@latest":
+"@mui/styled-engine@6.5.0", "@mui/styled-engine@^6.5.0":
   version "6.5.0"
   resolved "https://registry.npmjs.org/@mui/styled-engine/-/styled-engine-6.5.0.tgz"
   integrity sha512-8woC2zAqF4qUDSPIBZ8v3sakj+WgweolpyM/FXf8jAx6FMls+IE4Y8VDZc+zS805J7PRz31vz73n2SovKGaYgw==
@@ -1948,6 +1953,17 @@
     "@babel/runtime" "^7.22.15"
     "@emotion/cache" "^11.11.0"
     csstype "^3.1.2"
+    prop-types "^15.8.1"
+
+"@mui/styled-engine@npm:@mui/styled-engine-sc@latest":
+  version "9.6.0"
+  resolved "https://registry.yarnpkg.com/@mui/styled-engine-sc/-/styled-engine-sc-9.6.0.tgz#502f85c8154d450acaa02574234257525ee93c24"
+  integrity sha512-HtF+xtulcsP5Bx4LBvQOaeF4fPkkr4TS9IZANlw3fNNUCp7C8DKn9pWqoYIm2ZLI96lhjDJlcizWHlkWe438xg==
+  dependencies:
+    "@babel/runtime" "^7.29.7 || ^8.0.5"
+    "@types/hoist-non-react-statics" "^3.3.7"
+    csstype "^3.2.3"
+    hoist-non-react-statics "^3.3.2"
     prop-types "^15.8.1"
 
 "@mui/styles@6.5.0":
@@ -2911,6 +2927,13 @@
   dependencies:
     "@types/node" "*"
 
+"@types/hoist-non-react-statics@^3.3.7":
+  version "3.3.7"
+  resolved "https://registry.yarnpkg.com/@types/hoist-non-react-statics/-/hoist-non-react-statics-3.3.7.tgz#306e3a3a73828522efa1341159da4846e7573a6c"
+  integrity sha512-PQTyIulDkIDro8P+IHbKCsw7U2xxBYflVzW/FgWdCAePD9xGSidgA76/GeJ6lBKoblyhf9pBY763gbrN+1dI8g==
+  dependencies:
+    hoist-non-react-statics "^3.3.0"
+
 "@types/istanbul-lib-coverage@*", "@types/istanbul-lib-coverage@^2.0.0", "@types/istanbul-lib-coverage@^2.0.1":
   version "2.0.4"
   resolved "https://registry.npmjs.org/@types/istanbul-lib-coverage/-/istanbul-lib-coverage-2.0.4.tgz"
@@ -3010,7 +3033,7 @@
 
 "@types/react-dom@^17.0.0":
   version "17.0.26"
-  resolved "https://registry.npmjs.org/@types/react-dom/-/react-dom-17.0.26.tgz"
+  resolved "https://registry.yarnpkg.com/@types/react-dom/-/react-dom-17.0.26.tgz#fa7891ba70fd39ddbaa7e85b6ff9175bb546bc1b"
   integrity sha512-Z+2VcYXJwOqQ79HreLU/1fyQ88eXSSFh6I3JdrEHQIfYSI0kCQpTGvOrbE6jFGGYXKsHuwY9tBa/w5Uo6KzrEg==
 
 "@types/react-dom@^18.2.0":
@@ -3093,7 +3116,7 @@
 
 "@types/scheduler@^0.16":
   version "0.16.8"
-  resolved "https://registry.npmjs.org/@types/scheduler/-/scheduler-0.16.8.tgz"
+  resolved "https://registry.yarnpkg.com/@types/scheduler/-/scheduler-0.16.8.tgz#ce5ace04cfeabe7ef87c0091e50752e36707deff"
   integrity sha512-WZLiwShhwLRmeV6zH+GkbOFT6Z6VklCItrDioxUnv+u4Ll+8vKeFySoFyK/0ctcRpOmwAicELfmys1sDc/Rw+A==
 
 "@types/sinonjs__fake-timers@^6.0.2":
@@ -4766,7 +4789,7 @@ consola@^3.2.3:
 
 "consolidated-events@^1.1.0 || ^2.0.0":
   version "2.0.2"
-  resolved "https://registry.npmjs.org/consolidated-events/-/consolidated-events-2.0.2.tgz"
+  resolved "https://registry.yarnpkg.com/consolidated-events/-/consolidated-events-2.0.2.tgz#da8d8f8c2b232831413d9e190dc11669c79f4a91"
   integrity sha512-2/uRVMdRypf5z/TW/ncD/66l75P5hH2vM/GR8Jf8HLc2xnfJtmina6F6du8+v4Z2vTrMo7jC+W1tmEEuuELgkQ==
 
 convert-source-map@^1.4.0, convert-source-map@^1.5.0, convert-source-map@^1.6.0, convert-source-map@^1.7.0:
@@ -4986,6 +5009,11 @@ csstype@^3.2.2:
   resolved "https://registry.npmjs.org/csstype/-/csstype-3.2.3.tgz"
   integrity sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==
 
+csstype@^3.2.3:
+  version "3.2.4"
+  resolved "https://registry.yarnpkg.com/csstype/-/csstype-3.2.4.tgz#e3c565add00793c36f089cc14b70d04d784daa19"
+  integrity sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==
+
 cypress@^8.6.0:
   version "8.7.0"
   resolved "https://registry.npmjs.org/cypress/-/cypress-8.7.0.tgz"
@@ -5103,7 +5131,7 @@ dayjs@^1.10.4:
 
 dcs-branch-merger@1.4.2:
   version "1.4.2"
-  resolved "https://registry.npmjs.org/dcs-branch-merger/-/dcs-branch-merger-1.4.2.tgz"
+  resolved "https://registry.yarnpkg.com/dcs-branch-merger/-/dcs-branch-merger-1.4.2.tgz#52071c052fa2859c1d335f1109e6324ab9b07b5d"
   integrity sha512-wUaiAvYBsfQ53KmEt4UYKGnO+1uUM3CNRHezLGtYGfKgNKvDNqO4kVvb0zOk28PY07yLL7FNi0yfk9u4RwGWQA==
   dependencies:
     path "0.12.7"
@@ -5597,7 +5625,7 @@ end-of-stream@^1.4.1:
 
 enhanced-resolve@^4.0.0:
   version "4.5.0"
-  resolved "https://registry.npmjs.org/enhanced-resolve/-/enhanced-resolve-4.5.0.tgz"
+  resolved "https://registry.yarnpkg.com/enhanced-resolve/-/enhanced-resolve-4.5.0.tgz#2f3cfd84dbe3b487f18f2db2ef1e064a571ca5ec"
   integrity sha512-Nv9m36S/vxpsI+Hc4/ZGRs0n9mXqSWGGq49zxb/cJfPAQMbUtttJAlNPS4AQzaBdw/pKskw5bMbekT/Y7W/Wlg==
   dependencies:
     graceful-fs "^4.1.2"
@@ -5645,7 +5673,7 @@ entities@^4.2.0, entities@^4.3.0:
 
 errno@^0.1.3:
   version "0.1.8"
-  resolved "https://registry.npmjs.org/errno/-/errno-0.1.8.tgz"
+  resolved "https://registry.yarnpkg.com/errno/-/errno-0.1.8.tgz#8bb3e9c7d463be4976ff888f76b4809ebc2e811f"
   integrity sha512-dJ6oBr5SQ1VSd9qkk7ByRgb/1SH4JZjCHSW/mr63/QcXO9zLVxvJ6Oy13nio03rxpSnVDDjFor75SjVeZWPW/A==
   dependencies:
     prr "~1.0.1"
@@ -6869,7 +6897,7 @@ fs-extra@^11.0.0:
 
 fs-extra@^7.0.1:
   version "7.0.1"
-  resolved "https://registry.npmjs.org/fs-extra/-/fs-extra-7.0.1.tgz"
+  resolved "https://registry.yarnpkg.com/fs-extra/-/fs-extra-7.0.1.tgz#4f189c44aa123b895f722804f55ea23eadc348e9"
   integrity sha512-YJDaCJZEnBmcbw13fvdAM9AwNOJwOzrE4pqMqBq5nFiEqXUqHwlK4B+3pUw6JNvfSPtX05xFHtYy/1ni01eGCw==
   dependencies:
     graceful-fs "^4.1.2"
@@ -7078,10 +7106,30 @@ getpass@^0.1.1:
   dependencies:
     assert-plus "^1.0.0"
 
-gitea-react-toolkit@2.4.2, gitea-react-toolkit@^2.4.1:
+gitea-react-toolkit@2.4.2:
   version "2.4.2"
   resolved "https://registry.npmjs.org/gitea-react-toolkit/-/gitea-react-toolkit-2.4.2.tgz"
   integrity sha512-eFuf2sdM0kAbrYqrgCFdJEfOpf6kbqC7E79kBbo23eDyzpsPVze8kXADtPouqQgpTnwP5Ami4A7SEMMFGtI0aw==
+  dependencies:
+    awesome-debounce-promise "2.1.0"
+    axios "0.19.0"
+    axios-cache-adapter "2.4.1"
+    base-64 "0.1.0"
+    deep-equal "^2.0.5"
+    diff "8.0.3"
+    js-base64 "^3.7.2"
+    jszip "^3.5.0"
+    localforage "1.7.3"
+    markdown-translatable "1.3.1-rc.1"
+    prop-types "15.7.2"
+    use-deep-compare "^1.1.0"
+    use-deep-compare-effect "^1.3.1"
+    utf8 "3.0.0"
+
+gitea-react-toolkit@^2.4.1:
+  version "2.4.4"
+  resolved "https://registry.yarnpkg.com/gitea-react-toolkit/-/gitea-react-toolkit-2.4.4.tgz#6a1680ad683c8e245aff87a40df6cd71d5947424"
+  integrity sha512-NW3AcUP/3bQLKMC06PRtGkwrIXDhFRliLRyEYUfCBBVjLhU52RG/E3r/ItiE3tUkL6fAv6KEdgc5F5T0n0Trpg==
   dependencies:
     awesome-debounce-promise "2.1.0"
     axios "0.19.0"
@@ -7605,7 +7653,7 @@ inherits@2, inherits@^2.0.0, inherits@^2.0.3, inherits@^2.0.4, inherits@~2.0.3:
 
 inherits@2.0.3:
   version "2.0.3"
-  resolved "https://registry.npmjs.org/inherits/-/inherits-2.0.3.tgz"
+  resolved "https://registry.yarnpkg.com/inherits/-/inherits-2.0.3.tgz#633c2c83e3da42a502f52466022480f4208261de"
   integrity sha512-x00IRNXNy63jwGkJmzPigoySHbaqpNuzKbBOmzK+g2OdZpQ9w+sxCN+VSB3ja7IAge2OP2qpfxTjeNcyjmW1uw==
 
 ini@2.0.0:
@@ -8906,7 +8954,7 @@ js-base64@^3.7.2:
 
 js-yaml-parser@^1.0.0:
   version "1.0.0"
-  resolved "https://registry.npmjs.org/js-yaml-parser/-/js-yaml-parser-1.0.0.tgz"
+  resolved "https://registry.yarnpkg.com/js-yaml-parser/-/js-yaml-parser-1.0.0.tgz#818eec35b34eaa59a1eae1f78c86a4e8f79d1d0d"
   integrity sha512-k8bjr68s/d8+udOaTCy+Vfezr2dYtY3MUl/9nsLGeoXFa0sbSkx/I/6DONHYrWoKzKeeY/1Eb6j8K0sX2Vckdg==
   dependencies:
     argparse "^1.0.7"
@@ -9059,7 +9107,7 @@ jsonc-parser@^3.2.0:
 
 jsonfile@^4.0.0:
   version "4.0.0"
-  resolved "https://registry.npmjs.org/jsonfile/-/jsonfile-4.0.0.tgz"
+  resolved "https://registry.yarnpkg.com/jsonfile/-/jsonfile-4.0.0.tgz#8771aae0799b64076b76640fca058f9c10e33ecb"
   integrity sha512-m6F1R3z8jjlf2imQHS2Qez5sjKWQzbuuhuJ/FKYFRZvPE3PuHcSMVZzfsLhGVOkfd20obL5SWEBew5ShlquNxg==
   optionalDependencies:
     graceful-fs "^4.1.6"
@@ -9632,7 +9680,7 @@ markdown-translatable@2.0.3:
 
 markdown-translatable@2.1.1:
   version "2.1.1"
-  resolved "https://registry.npmjs.org/markdown-translatable/-/markdown-translatable-2.1.1.tgz"
+  resolved "https://registry.yarnpkg.com/markdown-translatable/-/markdown-translatable-2.1.1.tgz#da5f0d6b42e73eada0314300362bb5818ecd5cb8"
   integrity sha512-HYcHo76ooko6Z9bxaLERS6g/B9LXqnIP6kPyMGE3LwPOD/Nk60Q05mec+Zim8k5JswFvXsSOOJXt14jQXKb/3w==
   dependencies:
     deep-freeze "^0.0.1"
@@ -9691,7 +9739,7 @@ memoize-one@^5.1.1:
 
 memory-fs@^0.5.0:
   version "0.5.0"
-  resolved "https://registry.npmjs.org/memory-fs/-/memory-fs-0.5.0.tgz"
+  resolved "https://registry.yarnpkg.com/memory-fs/-/memory-fs-0.5.0.tgz#324c01288b88652966d161db77838720845a8e3c"
   integrity sha512-jA0rdU5KoQMC0e6ppoNRtpp6vjFq6+NY7r8hywnC7V+1Xj/MtHwGIbB1QaK/dunyjWteJzmkpd7ooeWg10T7GA==
   dependencies:
     errno "^0.1.3"
@@ -9731,20 +9779,20 @@ micromatch@^3.1.10, micromatch@^3.1.4:
     snapdragon "^0.8.1"
     to-regex "^3.0.2"
 
-micromatch@^4.0.0, micromatch@^4.0.2, micromatch@^4.0.4:
+micromatch@^4.0.0, micromatch@^4.0.5:
+  version "4.0.8"
+  resolved "https://registry.yarnpkg.com/micromatch/-/micromatch-4.0.8.tgz#d66fa18f3a47076789320b9b1af32bd86d9fa202"
+  integrity sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==
+  dependencies:
+    braces "^3.0.3"
+    picomatch "^2.3.1"
+
+micromatch@^4.0.2, micromatch@^4.0.4:
   version "4.0.5"
   resolved "https://registry.npmjs.org/micromatch/-/micromatch-4.0.5.tgz"
   integrity sha512-DMy+ERcEW2q8Z2Po+WNXuw3c5YaUSFjAO5GsJqfEl7UjvtIuFKO6ZrKvcItdy98dwFI2N1tg3zNIdKaQT+aNdA==
   dependencies:
     braces "^3.0.2"
-    picomatch "^2.3.1"
-
-micromatch@^4.0.5:
-  version "4.0.8"
-  resolved "https://registry.npmjs.org/micromatch/-/micromatch-4.0.8.tgz"
-  integrity sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==
-  dependencies:
-    braces "^3.0.3"
     picomatch "^2.3.1"
 
 mime-db@1.52.0:
@@ -10108,7 +10156,7 @@ nwsapi@^2.0.7, nwsapi@^2.2.0:
 
 nyc@15.1.0, nyc@^15.0.0-beta.3, nyc@^15.1.0:
   version "15.1.0"
-  resolved "https://registry.npmjs.org/nyc/-/nyc-15.1.0.tgz"
+  resolved "https://registry.yarnpkg.com/nyc/-/nyc-15.1.0.tgz#1335dae12ddc87b6e249d5a1994ca4bdaea75f02"
   integrity sha512-jMW04n9SxKdKi1ZMGhvUTHBN0EICCRkHemEoE5jm6mTYcqcdas0ATzgUgejlQUHMvpnOZqGB5Xxsv9KxJW1j8A==
   dependencies:
     "@istanbuljs/load-nyc-config" "^1.0.0"
@@ -10554,7 +10602,7 @@ path-exists@^4.0.0:
 
 path-extra@^4.3.0:
   version "4.3.0"
-  resolved "https://registry.npmjs.org/path-extra/-/path-extra-4.3.0.tgz"
+  resolved "https://registry.yarnpkg.com/path-extra/-/path-extra-4.3.0.tgz#480cae968c698f779c4db939442fb2b871e89385"
   integrity sha512-ZzYeovxrO9rxKHJ27kFjF8oKnN4U7y463Y4WH7PC3wH5GzEPVdX32Z2ayy3lwMIM2iGKkq6XuufeSRblgHNnhQ==
   dependencies:
     escape-string-regexp "^1.0.5"
@@ -10607,7 +10655,7 @@ path-type@^4.0.0:
 
 path@0.12.7:
   version "0.12.7"
-  resolved "https://registry.npmjs.org/path/-/path-0.12.7.tgz"
+  resolved "https://registry.yarnpkg.com/path/-/path-0.12.7.tgz#d4dc2a506c4ce2197eb481ebfcd5b36c0140b10f"
   integrity sha512-aXXC6s+1w7otVF9UletFkFcDsJeO7lSZBPUQhtb5O0xJe8LtYhj/GxldoL09bBj9+ZmE2hNoHqQSFMN5fikh4Q==
   dependencies:
     process "^0.11.1"
@@ -10866,7 +10914,7 @@ process-on-spawn@^1.0.0:
 
 process@^0.11.1:
   version "0.11.10"
-  resolved "https://registry.npmjs.org/process/-/process-0.11.10.tgz"
+  resolved "https://registry.yarnpkg.com/process/-/process-0.11.10.tgz#7332300e840161bda3e69a1d1d91a7d4bc16f182"
   integrity sha512-cdGef/drWFoydD1JsMzuFf8100nZl+GT+yacc2bEced5f9Rjk4z+WtFUTBu9PhOi9j/jfmBPu0mMEY4wIdAF8A==
 
 progress@^2.0.0:
@@ -10922,7 +10970,7 @@ proxy-from-env@1.0.0:
 
 prr@~1.0.1:
   version "1.0.1"
-  resolved "https://registry.npmjs.org/prr/-/prr-1.0.1.tgz"
+  resolved "https://registry.yarnpkg.com/prr/-/prr-1.0.1.tgz#d3fc114ba06995a45ec6893f484ceb1d78f5f476"
   integrity sha512-yPw4Sng1gWghHQWj0B3ZggWUm4qVbPwPFcRG8KyxiU7J2OHFSoEHKS+EZ3fv5l1t9CyCiop6l/ZYeWbrgoQejw==
 
 ps-tree@1.2.0:
@@ -11290,7 +11338,7 @@ react-transition-group@^4.4.0, react-transition-group@^4.4.5:
 
 react-waypoint@^9.0.2:
   version "9.0.3"
-  resolved "https://registry.npmjs.org/react-waypoint/-/react-waypoint-9.0.3.tgz"
+  resolved "https://registry.yarnpkg.com/react-waypoint/-/react-waypoint-9.0.3.tgz#176aa4686b33eb40d0d48d361c468f0367167958"
   integrity sha512-NRmyjW8CUBNNl4WpvBqLDgBs18rFUsixeHVHrRrFlWTdOlWP7eiDjptqlR/cJAPLD6RwP5XFCm3bi9OiofN3nA==
   dependencies:
     consolidated-events "^1.1.0 || ^2.0.0"
@@ -11537,7 +11585,7 @@ replace-ext@1.0.0:
 
 replace-ext@^1.0.0:
   version "1.0.1"
-  resolved "https://registry.npmjs.org/replace-ext/-/replace-ext-1.0.1.tgz"
+  resolved "https://registry.yarnpkg.com/replace-ext/-/replace-ext-1.0.1.tgz#2d6d996d04a15855d967443631dd5f77825b016a"
   integrity sha512-yD5BHCe7quCgBph4rMQ+0KkIRKwWCrHDOX1p1Gp6HwjPM5kVoCdKGNhN7ydqqsX6lJEnQDKZ/tFMiEdQ1dvPEw==
 
 request-progress@^3.0.0:
@@ -11881,10 +11929,10 @@ schema-utils@^3.0.0:
     ajv "^6.12.5"
     ajv-keywords "^3.5.2"
 
-scripture-resources-rcl@6.6.5:
-  version "6.6.5"
-  resolved "https://registry.npmjs.org/scripture-resources-rcl/-/scripture-resources-rcl-6.6.5.tgz"
-  integrity sha512-VaRebzsD+4BLxBpA13i2f8eEUdIADMYiS5f6TJYB27JdmAEfT+i6pW/2iJ8dSKFeY0dkJhARUGGNjB6UHGuxGw==
+scripture-resources-rcl@6.6.7:
+  version "6.6.7"
+  resolved "https://registry.yarnpkg.com/scripture-resources-rcl/-/scripture-resources-rcl-6.6.7.tgz#dd9f041a077a12e9f6ab748c77bfcb3e17b2011e"
+  integrity sha512-WpVVMD8zl4vG5CIgT8fhWAPjg3bP7wdD9SyCMXwdkWka8hH8VauHLAzRzmkzuuvJ8KGU2jgbaoSGPK+6YnES6A==
   dependencies:
     bible-reference-range "^1.1.0"
     deep-freeze "^0.0.1"
@@ -12093,7 +12141,7 @@ simple-swizzle@^0.2.2:
 
 single-scripture-rcl@3.5.14:
   version "3.5.14"
-  resolved "https://registry.npmjs.org/single-scripture-rcl/-/single-scripture-rcl-3.5.14.tgz"
+  resolved "https://registry.yarnpkg.com/single-scripture-rcl/-/single-scripture-rcl-3.5.14.tgz#7544948467b79bd8d4220c4085d0b21af0996eff"
   integrity sha512-mNtpGKo1QKuAL0R1QgIXVCWlGVDSxikgm/KIKgfNN7v5R0q0aZv4FtKtWHzp3uvz4xTnJR5RbJgX7dkPqrwz6Q==
   dependencies:
     "@react-hookz/deep-equal" "^1.0.4"
@@ -12204,7 +12252,7 @@ source-map-loader@4:
 
 source-map-loader@^1.1.3:
   version "1.1.3"
-  resolved "https://registry.npmjs.org/source-map-loader/-/source-map-loader-1.1.3.tgz"
+  resolved "https://registry.yarnpkg.com/source-map-loader/-/source-map-loader-1.1.3.tgz#7dbc2fe7ea09d3e43c51fd9fc478b7f016c1f820"
   integrity sha512-6YHeF+XzDOrT/ycFJNI53cgEsp/tHTMl37hi7uVyqFAlTXW109JazaQCkbc+jjoL2637qkH1amLi+JzrIpt5lA==
   dependencies:
     abab "^2.0.5"
@@ -12804,7 +12852,7 @@ tailwindcss@^2.0.4:
 
 tapable@^1.0.0:
   version "1.1.3"
-  resolved "https://registry.npmjs.org/tapable/-/tapable-1.1.3.tgz"
+  resolved "https://registry.yarnpkg.com/tapable/-/tapable-1.1.3.tgz#a1fccc06b58db61fd7a45da2da44f5f3a3e67ba2"
   integrity sha512-4WK/bYZmj8xLr+HUCODHGF1ZFzsYffasLUgEiMBY4fgtltdO6B4WJtlSbPaDTLpYTcGVwM2qLnFTICEcNxs3kA==
 
 tar-fs@^2.0.0:
@@ -12860,7 +12908,7 @@ tc-strings@^0.1.6:
 
 tc-ui-toolkit@5.3.3, tc-ui-toolkit@^5.3.3:
   version "5.3.3"
-  resolved "https://registry.npmjs.org/tc-ui-toolkit/-/tc-ui-toolkit-5.3.3.tgz"
+  resolved "https://registry.yarnpkg.com/tc-ui-toolkit/-/tc-ui-toolkit-5.3.3.tgz#67d5fd6cb6b165a124c0f1490fad7c963fcaf043"
   integrity sha512-Op9iUXXqyd1gJIimgS80quXDEYa9SGxJDPJSGBmKKx3XahqPMDSZdgyuJM9Lvhi6B6bAeiT4iLED3JZY4fQZoQ==
   dependencies:
     "@material-ui/core" "^4.10.2"
@@ -13060,7 +13108,7 @@ transform-runtime@0.0.0:
 
 translation-helps-rcl@3.6.14:
   version "3.6.14"
-  resolved "https://registry.npmjs.org/translation-helps-rcl/-/translation-helps-rcl-3.6.14.tgz"
+  resolved "https://registry.yarnpkg.com/translation-helps-rcl/-/translation-helps-rcl-3.6.14.tgz#f64547f1289f81d7a431975b4036fb3a2b8a5866"
   integrity sha512-9Wr4AzXrs8pTSTcKqvBQ89Sd7J+LTQp7VCb1qmhEoZKPAAcxyYO68XrMGoo2KcUKrzyEp3v1KxqrOaB2M+QJOA==
   dependencies:
     "@gwdevs/extensible-rcl" "^1.0.1"
@@ -13100,7 +13148,7 @@ ts-loader@9:
 
 ts-loader@^8.0.12:
   version "8.4.0"
-  resolved "https://registry.npmjs.org/ts-loader/-/ts-loader-8.4.0.tgz"
+  resolved "https://registry.yarnpkg.com/ts-loader/-/ts-loader-8.4.0.tgz#e845ea0f38d140bdc3d7d60293ca18d12ff2720f"
   integrity sha512-6nFY3IZ2//mrPc+ImY3hNWx1vCHyEhl6V+wLmL4CZcm6g1CqX7UKrkc6y0i4FwcfOhxyMPCfaEvh20f4r9GNpw==
   dependencies:
     chalk "^4.1.0"
@@ -13153,7 +13201,7 @@ tsutils@^3.21.0:
 
 tsv-groupdata-parser@^1.1.0:
   version "1.1.1"
-  resolved "https://registry.npmjs.org/tsv-groupdata-parser/-/tsv-groupdata-parser-1.1.1.tgz"
+  resolved "https://registry.yarnpkg.com/tsv-groupdata-parser/-/tsv-groupdata-parser-1.1.1.tgz#05e692d8f3a2b1abceaeee4382d1e2017b71b643"
   integrity sha512-P3RJd3cRImfNPU8zWKa36bUlaU1GnoXy5gGCDJm7zBcU/KmbeamoUpGKyOzgpGlYG6MeWb4GeCSCTJwRr5VDmw==
   dependencies:
     bible-reference-range "^1.0.1"
@@ -13171,7 +13219,7 @@ tsv@^0.2.0:
 
 tsvtojson@^1.0.1:
   version "1.0.1"
-  resolved "https://registry.npmjs.org/tsvtojson/-/tsvtojson-1.0.1.tgz"
+  resolved "https://registry.yarnpkg.com/tsvtojson/-/tsvtojson-1.0.1.tgz#b2cc04812e2b8f5e6ad4d537b99d8c24b0109bd3"
   integrity sha512-tcmQHJvwroh4EqkDoUan1UsYo0S5lTLjVc865zYxZ+hwfkDBr0Ljnqr4CywNqgsoS8313zoZ938uHyQEdBHY6A==
 
 tunnel-agent@^0.6.0:
@@ -13299,7 +13347,7 @@ typescript@^5.0.4:
 
 typescript@^5.2.2:
   version "5.9.3"
-  resolved "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz"
+  resolved "https://registry.yarnpkg.com/typescript/-/typescript-5.9.3.tgz#5b4f59e15310ab17a216f5d6cf53ee476ede670f"
   integrity sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==
 
 ua-parser-js@^0.7.30:
@@ -13422,7 +13470,7 @@ unist-util-visit@^1.1.0, unist-util-visit@^1.3.0:
 
 universalify@^0.1.0:
   version "0.1.2"
-  resolved "https://registry.npmjs.org/universalify/-/universalify-0.1.2.tgz"
+  resolved "https://registry.yarnpkg.com/universalify/-/universalify-0.1.2.tgz#b646f69be3942dabcecc9d6639c80dc105efaa66"
   integrity sha512-rBJeI5CXAlmy1pV+617WB9J63U6XcazHHF2f2dbJix4XzpUF0RS3Zbj0FGIOCAva5P/d/GBOYaACQ1w+0azUkg==
 
 universalify@^0.2.0:
@@ -13570,16 +13618,16 @@ use@^3.1.0:
   resolved "https://registry.npmjs.org/use/-/use-3.1.1.tgz"
   integrity sha512-cwESVXlO3url9YWlFW/TA9cshCEhtu7IKJ/p5soJ/gGpj7vbvFrAY/eIioQ6Dw23KjZhYgiIo8HOs1nQ2vr/oQ==
 
-usfm-js@3.4.3, usfm-js@^3.4.3:
+usfm-js@3.4.3:
   version "3.4.3"
   resolved "https://registry.npmjs.org/usfm-js/-/usfm-js-3.4.3.tgz"
   integrity sha512-c5d2dzmSnEfFSPfMXnnycIPwdw8ryBsb2r2CUEwiXpsUMm+gDmhFz5GGOufYP5rGGVwAssHdSM8oOkcaHz+Hwg==
   dependencies:
     lodash.clonedeep "^4.5.0"
 
-usfm-js@3.5.0, usfm-js@^3.5.0:
+usfm-js@3.5.0, usfm-js@^3.4.3, usfm-js@^3.5.0:
   version "3.5.0"
-  resolved "https://registry.npmjs.org/usfm-js/-/usfm-js-3.5.0.tgz"
+  resolved "https://registry.yarnpkg.com/usfm-js/-/usfm-js-3.5.0.tgz#fd209825e091af5069bf85dce89c7a2dde63724d"
   integrity sha512-gfSaqcxnWX0ZOInwZcyXUbn0qkVopQd3JWsZgEEfVjntb2yN8ojy6tyCqg+6AIv6MB6LZKwvuAT7nooexeUjDw==
   dependencies:
     lodash.clonedeep "^4.5.0"
@@ -13607,7 +13655,7 @@ util.promisify@^1.0.0:
 
 util@^0.10.3:
   version "0.10.4"
-  resolved "https://registry.npmjs.org/util/-/util-0.10.4.tgz"
+  resolved "https://registry.yarnpkg.com/util/-/util-0.10.4.tgz#3aa0125bfe668a4672de58857d3ace27ecb76901"
   integrity sha512-0Pm9hTQ3se5ll1XihRic3FDIku70C+iHUdT/W926rSgHV5QgXsYbKZN8MSC3tJtSkhuROzvsQjAaFENRXr+19A==
   dependencies:
     inherits "2.0.3"
@@ -14003,7 +14051,7 @@ word-aligner-rcl@1.3.7:
 
 word-aligner@1.1.1, word-aligner@^1.0.0, word-aligner@^1.1.1:
   version "1.1.1"
-  resolved "https://registry.npmjs.org/word-aligner/-/word-aligner-1.1.1.tgz"
+  resolved "https://registry.yarnpkg.com/word-aligner/-/word-aligner-1.1.1.tgz#909c2b10d44614b73db07674837be482ae809535"
   integrity sha512-aS5ubmtDzwmXUQKLbXdTpEsZ42T+3CShezyJsREViEFT6166VczIOODfXxRI6KU4lAUbJ+mpmRGCy9JvQkfruA==
   dependencies:
     babel-runtime "^6.26.0"
