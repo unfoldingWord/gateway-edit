@@ -1,14 +1,27 @@
 import { useEffect, useState } from 'react'
 import isEqual from 'deep-equal'
 
+const changeListeners = new Set()
+
+/**
+ * calls a function when a user setting is changed, but not when it is set to its initial value
+ * @param {function} listener - (username, key, newValue)
+ * @return {function} to remove the listener
+ */
+export function onUserSettingChange(listener) {
+  changeListeners.add(listener)
+  return () => changeListeners.delete(listener)
+}
+
 /**
  * use hook for accessing local storage for user
  * @param {string} username
  * @param {string} key
  * @param {any} initialValue
+ * @param {number} [revision] - change this to read the setting again, after localStorage was changed directly
  * @return {any[]}
  */
-export function useUserLocalStorage(username, key, initialValue) {
+export function useUserLocalStorage(username, key, initialValue, revision = 0) {
   const [currentValue, setCurrentValue_] = useState(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -36,7 +49,7 @@ export function useUserLocalStorage(username, key, initialValue) {
     } else { // if no username, set back to default
       setCurrentValue_(initialValue)
     }
-  }, [username])
+  }, [username, revision])
 
   return [currentValue, setCurrentValue, readSavedValue]
 }
@@ -65,8 +78,13 @@ export function setUserItem(key, currentValue, setState, newValue, username) {
   // Allow value to be a function so we have same API as useState
   const valueToStore =
     newValue instanceof Function ? newValue(currentValue) : newValue
+  const isChanged = !isEqual(getLocalStorageItem(key_), valueToStore)
   setLocalStorageValue(key_, valueToStore)
   setState && setState(valueToStore)
+
+  if (isChanged) {
+    changeListeners.forEach(listener => listener(username, key, valueToStore))
+  }
 }
 
 /**
@@ -86,7 +104,7 @@ export function readUserItem(key, currentValue, setState, initialValue, username
     savedValue = initialValue
 
     if (initialValue !== null) {
-      setUserItem(key, currentValue, setState, savedValue, username)
+      setLocalStorageValue(key_, savedValue) // not setUserItem, since the user didn't change it
     }
   }
 

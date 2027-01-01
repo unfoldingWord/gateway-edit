@@ -2,6 +2,7 @@
   "lemma": "Lemma:",
   "morphology": "Morphology:",
   "strongs": "Strongs:",
+  "account_layout.public_repo": "Your settings are not being saved to your Door43 account, because your repo {{repo}} is public. Make it private, and then reload this page.",
   "lexicon": "Lexicon:",
   "lexicon_popup.verse_sense": "Listed for this verse",
   "lexicon_popup.other_senses": "Other senses",

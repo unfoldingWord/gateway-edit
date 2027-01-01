@@ -42,3 +42,4 @@ cypress/videos/
 .netlify
 /out/
 /scripts/gatewayedit-desktop/
+/strip_timestamps.py

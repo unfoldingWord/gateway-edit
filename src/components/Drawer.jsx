@@ -1,6 +1,8 @@
 import React, { useContext } from 'react'
 import PropTypes from 'prop-types'
-import SwipeableDrawer from '@material-ui/core/SwipeableDrawer'
+// TRICKY: this must be from the same version of Material-UI as the dialogs. With two versions, an open dialog and this menu
+// each keep taking the focus from the other, until "Maximum call stack size exceeded".
+import SwipeableDrawer from '@mui/material/SwipeableDrawer'
 import ChevronLeftIcon from '@material-ui/icons/ChevronLeft'
 import ListItemIcon from '@material-ui/core/ListItemIcon'
 import ListItemText from '@material-ui/core/ListItemText'
