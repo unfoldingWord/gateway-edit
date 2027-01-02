@@ -1,4 +1,6 @@
-# Plan: Resolve merge conflicts by verse (editable scriptures first)
+# Plan: Resolve merge conflicts by verse and by row
+
+Editable scriptures come first. The tables are second, in their own section below: translationNotes (tN), the translationWords List (TWL) and translationQuestions (tQ). The translationWords articles are not part of this.
 
 ## Problem
 - Door43 merges by line, and edits near each other conflict even in different verses. The app then only lists "Cards With Conflicts" and the user is stuck.
@@ -104,6 +106,69 @@
 | Another file on the branch conflicts | Stop and change nothing | No, show an error |
 | A save fails partway | Keep the backup branch and apply only the edited verses again | No |
 
+## Tables: notes, word lists and questions (TSV)
+The rules, line endings, normalizing and saving are the same as for scripture. Here the unit is a **row**, and then a **column** in it, never a line.
+
+### What I found in real files
+- In 14 files from `unfoldingWord` and `es-419_gl`, every ID was used only once in its book, so IDs are good keys.
+- Six open en_tn merge requests, compared by row and column:
+  - John, Romans and Acts: nothing in conflict. They could merge by themselves.
+  - 1 Corinthians: 36 rows changed differently on both sides, 30 of them in the same column. Hebrews: 27 and 24. Matthew: 11 and 10.
+  - So comparing by column removes some questions, but a book can still have 30. Answering many at once must be easy.
+- **The app itself reorders rows:** each save sorts them by verse. So row order alone must never be a conflict.
+- **Existing data loss when loading** (`tsvToJson`): a stray tab in a note cuts off the text after it. With CRLF, the last column is named `Note\r`, so the app won't find `Note`.
+
+### Matching rows
+1. By chapter, verse and ID.
+2. Then by ID alone: the row was moved to another verse. That is a change of its Reference.
+3. Then, if the ID is blank, repeated or changed: by the same quote, occurrence and link in the same verse.
+4. What is left was added or deleted.
+
+### Reading the file safely
+- Read the file as it is on Door43, not through the app's loader, so that missing and empty cells can be told apart.
+- Match columns by their name, not their position. Keep columns that we don't know.
+- **A missing column or cell means "not given", never "emptied".** Only a cell that is there but empty is a change.
+- Normalize each cell like a verse, and also:
+  - spaces around a cell, and around `\n` in notes
+  - references such as `01:01` or `1:01`, which spreadsheets make from `1:1`
+  - the quotes that spreadsheets add around a cell, only when the quotes inside it are doubled
+  - the different signs for a gap in a quote: `&`, `…` and `...`
+- Convert the older format with Book, Chapter and Verse columns before comparing.
+
+### Scenarios
+| Scenario | How it's resolved | Ask the user? |
+|---|---|---|
+| Rows in a different order | Not a conflict. Sort by chapter and verse. Within a verse, use the order of the side that changed it; if both did, the one on master | No |
+| Different rows changed | Take each from whoever changed it | No |
+| Same row, different columns changed | Combine them | No |
+| Same row, same column changed | Show that column from both, with the quote for context | Yes: mine, theirs or edit |
+| Quote changed on one side, occurrence on the other | Treat the two as one column, since they belong together | Yes |
+| Rows added on both sides | Keep all of them | No |
+| The same row added on both sides, with different IDs | Keep one if everything else is the same | No |
+| Two different rows added with the same ID | Keep both, and give mine a new ID | No |
+| Row moved to another verse | Move it, and combine any other changes | Only if both moved it, to different verses |
+| Row deleted on one side, unchanged on the other | Delete it, and list it in the summary with Restore | No |
+| Row deleted on one side, edited on the other | Keep the edited row and list it | No |
+| All rows of a verse gone, or many rows at once | Probably a bad paste: keep them | Only to delete them |
+| A column is missing | Keep its values from the other versions | No |
+| The heading row is missing | Use the usual columns if their number fits; otherwise stop | No |
+| A row has too few columns | Keep the values that the other versions have | No |
+| A row has too many columns (stray tab in the note) | Join the extra text back to the note | Yes, approve |
+| A note was split over several lines | Join them again with `\n` | Yes, approve |
+| ID blank or not valid | Match it by content; if it is new, give it an ID | No |
+| ID repeated in the file | Keep the rows and give the later ones a new ID; if they are the same, keep one | No |
+| Reference can't be read | Keep the row next to the one before it | Yes, correct it |
+
+### Asking about a row
+- The same dialog as for a verse: "Matthew 5:3, Note (3 of 10)", with the quote above it, and only the column in conflict.
+- **Keep both** is a fourth choice for notes. It adds mine as a separate row with a new ID.
+- **Use mine for the rest** and **Use theirs for the rest**, with the number of rows, for long lists. Scripture can have these too.
+
+### Check before saving
+- Every row ID from all three versions is there, or is listed as deleted.
+- All known columns are there, every row has the same number of columns, and no ID is repeated.
+- The file can be read back with the same result.
+
 ## Saving the result
 - Door43 would still see a conflict if we only saved the merged text on the user's branch. So make the branch again from the newest master, with the merged book as one commit, after copying the old branch to a backup.
 - Any other file changed on the branch must be carried over. If one conflicts, stop.
@@ -117,7 +182,10 @@
 5. **Run it on real merge requests**, read-only, and report how many verses need a question before building any screens.
 6. **Connect it** to "update from master" and "Merge my work": resolve what is automatic, then show the dialog only if needed.
 7. **Paste check**, as a separate change.
-8. **Later:** notes, questions and word lists, by row ID with the same rules; then articles, by paragraph.
+8. **Tables, loading:** fix the stray tab and CRLF problems in `tsvToJson` (`scripture-resources-rcl`). This can be done earlier, since it loses data today.
+9. **Tables, merge:** `src/utils/rowMerge/`, with the same normalizing and tests for every row scenario. Run it on the real en_tn merge requests before connecting it.
+10. **Tables, connect:** to the notes, word list and questions cards, with the same dialog.
+11. **Not in this plan:** translationWords and translationAcademy articles, which are Markdown.
 
 ## Questions for you
 - When both people changed different words in a verse, should the user approve the combined text (my suggestion), or should it merge silently?
@@ -125,3 +193,4 @@
 - Remaking the branch replaces its commits with one. Is a backup branch enough history, and when may backups be deleted?
 - Should the dialog show who made the other change, and when?
 - When both changed the alignments of the same text and they disagree, is keeping mine right, or should theirs win?
+- Is it right to accept a deleted row when nobody else changed it? Deleting notes is normal work, so asking each time would be tiresome. From how many rows at once should the app ask: 10, or a whole verse?
